@@ -32,6 +32,7 @@ export function TicketDetail({ ticketId }: { ticketId: string }) {
   const t = ticket.data;
   const showtime = index.showtime(t.showtimeId);
   const notStarted = showtime ? showtimeStart(showtime).getTime() > now : false;
+  const paidByVnpay = t.paymentStatus === "paid" && t.paymentProvider === "vnpay";
 
   return (
     <div className="mx-auto max-w-xl space-y-4">
@@ -51,6 +52,11 @@ export function TicketDetail({ ticketId }: { ticketId: string }) {
           )}
         </CardContent>
         <CardFooter className="flex flex-wrap gap-3">
+          {t.status === "pending" && (
+            <Button asChild>
+              <Link href={`/payment/${t.id}`}>Tiếp tục thanh toán</Link>
+            </Button>
+          )}
           {notStarted && canCancel(t) && (
             <ConfirmAction
               title={`Hủy vé ${t.seats.join(", ")}?`}
@@ -68,6 +74,9 @@ export function TicketDetail({ ticketId }: { ticketId: string }) {
                 </Button>
               }
             />
+          )}
+          {t.status === "confirmed" && paidByVnpay && (
+            <p className="text-xs text-muted-foreground">Vé đã thanh toán VNPAY: liên hệ rạp nếu cần hoàn tiền.</p>
           )}
         </CardFooter>
       </Card>

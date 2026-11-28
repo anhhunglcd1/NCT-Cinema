@@ -17,11 +17,11 @@ import { useRefetchAfter } from "@/hooks/use-refetch-after";
 import { formatDay, formatVnd } from "@/lib/format";
 import type { Ticket } from "@/lib/api/types";
 import { useMyTickets } from "../api";
-import { TicketStatusBadge } from "./ticket-status";
+import { PaymentStatusBadge, TicketStatusBadge } from "./ticket-status";
 
 const FILTERS = {
   all: { label: "Tất cả", match: () => true },
-  pending: { label: "Đang giữ chỗ", match: (t: Ticket) => t.status === "pending" },
+  pending: { label: "Chờ thanh toán", match: (t: Ticket) => t.status === "pending" },
   confirmed: { label: "Đã xác nhận", match: (t: Ticket) => t.status === "confirmed" },
   closed: { label: "Đã hủy / hết hạn", match: (t: Ticket) => t.status === "cancelled" || t.status === "expired" },
 } as const;
@@ -33,6 +33,7 @@ export function MyTickets() {
   const index = useMemo(() => indexCatalog(catalog.data), [catalog.data]);
   const [filter, setFilter] = useState<Filter>("all");
   const now = useNow();
+  // Tải lại danh sách ngay sau khi vé đang giữ sớm nhất hết hạn.
   const nextDeadline = tickets.data
     ?.filter((t) => t.status === "pending")
     .map((t) => t.expiresAt)
@@ -91,6 +92,7 @@ export function MyTickets() {
                     <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <TicketStatusBadge status={ticket.status} />
+                        <PaymentStatusBadge status={ticket.paymentStatus} />
                       </div>
                       <p className="truncate font-medium">{movie?.title ?? ticket.movieId}</p>
                       <p className="text-sm text-muted-foreground">
@@ -106,6 +108,11 @@ export function MyTickets() {
                       {holding && <HoldCountdown expiresAt={ticket.expiresAt} className="py-0.5" />}
                     </div>
                     <div className="flex shrink-0 flex-col items-end justify-center gap-2">
+                      {holding && (
+                        <Button asChild size="sm">
+                          <Link href={`/payment/${ticket.id}`}>Thanh toán</Link>
+                        </Button>
+                      )}
                       <Button asChild size="sm" variant="ghost">
                         <Link href={`/my-tickets/${ticket.id}`}>
                           Chi tiết <ChevronRight />

@@ -1,6 +1,6 @@
 import { Badge } from "@/components/ui/badge";
-import { TICKET_STATUS_LABEL } from "@/lib/format";
-import type { TicketStatus } from "@/lib/api/types";
+import { PAYMENT_STATUS_LABEL, TICKET_STATUS_LABEL } from "@/lib/format";
+import type { PaymentStatus, TicketStatus } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
 const TICKET_STYLE: Record<TicketStatus, string> = {
@@ -14,6 +14,22 @@ export function TicketStatusBadge({ status }: { status: TicketStatus }) {
   return (
     <Badge variant="outline" className={cn(TICKET_STYLE[status])}>
       {TICKET_STATUS_LABEL[status] ?? status}
+    </Badge>
+  );
+}
+
+export function PaymentStatusBadge({ status }: { status: PaymentStatus }) {
+  const tone =
+    status === "paid"
+      ? TICKET_STYLE.confirmed
+      : status === "pending"
+        ? TICKET_STYLE.pending
+        : status === "requires_review" || status === "failed"
+          ? "bg-destructive/10 text-destructive border-destructive/30"
+          : "bg-muted text-muted-foreground";
+  return (
+    <Badge variant="outline" className={tone}>
+      {PAYMENT_STATUS_LABEL[status] ?? status}
     </Badge>
   );
 }
