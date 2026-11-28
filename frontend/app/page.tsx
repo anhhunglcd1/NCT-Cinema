@@ -14,9 +14,9 @@ export default function HomePage() {
       <section className="relative overflow-hidden rounded-2xl border bg-gradient-to-br from-primary/25 via-background to-background px-6 py-12 sm:px-10">
         <div className="max-w-xl space-y-4">
           <p className="text-sm font-medium text-primary">NCT Cinema</p>
-          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Chọn phim, chọn ghế, giữ chỗ trong vài phút.</h1>
+          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Chọn phim, chọn ghế, thanh toán trong vài phút.</h1>
           <p className="text-muted-foreground">
-            Xem lịch chiếu tại các rạp NCT, giữ ghế trong 5 phút và theo dõi vé đã đặt.
+            Xem lịch chiếu tại các rạp NCT, giữ ghế trong 5 phút và thanh toán an toàn qua VNPAY.
           </p>
           <div className="flex flex-wrap gap-3">
             <Button asChild size="lg">
