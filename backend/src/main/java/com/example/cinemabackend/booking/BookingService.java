@@ -17,10 +17,10 @@ import org.springframework.transaction.annotation.*;
 public class BookingService {
     private final UserRepository users; private final RoomRepository rooms; private final SeatRepository seats;
     private final ShowtimeRepository shows; private final TicketRepository tickets; private final ReservationRepository reservations; private final PaymentRepository payments;
-    private final String provider;
+    private final String provider; private final boolean mockEnabled;
     public BookingService(UserRepository users, RoomRepository rooms, SeatRepository seats, ShowtimeRepository shows, TicketRepository tickets, ReservationRepository reservations, PaymentRepository payments,
-        @Value("${app.payment.provider:vnpay}") String provider) {
-        this.users=users; this.rooms=rooms; this.seats=seats; this.shows=shows; this.tickets=tickets; this.reservations=reservations; this.payments=payments; this.provider=provider;
+        @Value("${app.payment.provider:vnpay}") String provider,@Value("${app.payment.mock-enabled:false}") boolean mockEnabled) {
+        this.users=users; this.rooms=rooms; this.seats=seats; this.shows=shows; this.tickets=tickets; this.reservations=reservations; this.payments=payments; this.provider=provider; this.mockEnabled=mockEnabled;
     }
     public UserAccount user(Authentication auth) {
         if (auth==null) throw new ApiException(HttpStatus.UNAUTHORIZED,"Vui lòng đăng nhập.");
@@ -53,6 +53,7 @@ public class BookingService {
         Showtime show=shows.findById(input.showtimeId()).orElseThrow(() -> ApiException.notFound("suất chiếu"));
         Instant now=Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS),start=CatalogService.start(show);
         if (!start.isAfter(now)) throw ApiException.conflict("Suất chiếu đã bắt đầu.");
+        if (new HashSet<>(input.seats()).size()!=input.seats().size()) throw ApiException.badRequest("Danh sách ghế bị trùng.");
         Set<String> occupied=new HashSet<>(reservations.findByShowtimeId(show.id).stream().map(r->r.seat.label).toList());
         var chosen=new ArrayList<Seat>();
         for (String label:input.seats()) {
@@ -73,10 +74,15 @@ public class BookingService {
         return view(t);
     }
     public Ticket lockTicket(String id) {
+        Ticket ticket=findForNotification(id);
+        if (ticket==null) throw ApiException.notFound("vé");
+        return ticket;
+    }
+    public Ticket findForNotification(String id) {
         String roomId=tickets.roomIdFor(id).orElse(null);
-        if (roomId==null) throw ApiException.notFound("vé");
+        if (roomId==null) return null;
         lockRoom(roomId); expireRoom(roomId);
-        return tickets.findById(id).orElseThrow(() -> ApiException.notFound("vé"));
+        return tickets.findById(id).orElse(null);
     }
     public Ticket requireOwner(Authentication auth,String id) {
         Ticket t=lockTicket(id); UserAccount owner=user(auth);
@@ -94,10 +100,22 @@ public class BookingService {
         Ticket t=requireOwner(auth,id); Payment p=payment(t);
         if ("cancelled".equals(t.status) || "expired".equals(t.status)) return view(t);
         if (!CatalogService.start(t.showtime).isAfter(Instant.now())) throw ApiException.conflict("Suất chiếu đã bắt đầu, không thể hủy vé.");
+        if ("paid".equals(p.status) && "vnpay".equals(p.provider)) throw ApiException.conflict("Vé đã thanh toán VNPAY. Vui lòng liên hệ rạp để xử lý hoàn tiền.");
         t.status="cancelled"; reservations.release(t.id); p.status="paid".equals(p.status) ? "refunded" : "cancelled";
         return view(t);
     }
+    public TicketView simulate(Authentication auth,String id) {
+        Ticket t=requireOwner(auth,id); Payment p=payment(t);
+        if (!mockEnabled || !"mock".equals(p.provider)) throw new ApiException(HttpStatus.FORBIDDEN,"Thanh toán mô phỏng không được bật.");
+        if ("confirmed".equals(t.status) && "paid".equals(p.status)) return view(t);
+        if (!"pending".equals(t.status) || !t.expiresAt.isAfter(Instant.now())) throw ApiException.conflict("Vé đã hết hạn hoặc đã hủy.");
+        t.status="confirmed"; p.status="paid"; p.paidAt=Instant.now(); p.transactionNo="MOCK-"+UUID.randomUUID();
+        return view(t);
+    }
+    public boolean simulationEnabled() { return mockEnabled && "mock".equals(provider); }
     public void expireHolds() {
         tickets.expiredRoomIds(Instant.now()).stream().sorted().forEach(id -> { lockRoom(id); expireRoom(id); });
     }
+    public void cancelGatewayFailure(Ticket ticket) { ticket.status="cancelled"; reservations.release(ticket.id); }
+    public String provider() { return provider; }
 }
