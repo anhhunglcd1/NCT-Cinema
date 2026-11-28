@@ -40,7 +40,7 @@ public class SecurityConfig {
             .securityContext(c -> c.securityContextRepository(contexts))
             .sessionManagement(s -> s.sessionAuthenticationStrategy(strategy))
             .authorizeHttpRequests(a -> a
-                .requestMatchers(HttpMethod.GET, "/api/auth/csrf", "/api/health", "/api/catalog", "/api/movies", "/api/movies/**", "/api/showtimes", "/api/showtimes/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/auth/csrf", "/api/health", "/api/catalog", "/api/movies", "/api/movies/**", "/api/showtimes", "/api/showtimes/**", "/api/payments/config", "/api/payments/vnpay/ipn").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated())
@@ -54,3 +54,4 @@ public class SecurityConfig {
             .build();
     }
 }
+
