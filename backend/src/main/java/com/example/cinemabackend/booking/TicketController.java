@@ -15,4 +15,6 @@ public class TicketController {
     @GetMapping("/tickets") public List<TicketView> list(Authentication auth) { return service.list(auth,false); }
     @GetMapping("/tickets/{id}") public TicketView get(Authentication auth,@PathVariable String id) { return service.get(auth,id); }
     @PostMapping("/tickets/{id}/cancel") public TicketView cancel(Authentication auth,@PathVariable String id) { return service.cancel(auth,id); }
+    @PostMapping("/tickets/{id}/payment/simulate") public TicketView simulate(Authentication auth,@PathVariable String id) { return service.simulate(auth,id); }
 }
+
