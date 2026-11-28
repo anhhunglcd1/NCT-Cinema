@@ -80,7 +80,7 @@ export function BookingFlow({ showtimeId }: { showtimeId: string }) {
     reserve.mutate(input, {
       onSuccess: (ticket) => {
         toast.success(`Đã giữ ghế ${ticket.seats.join(", ")} trong 5 phút.`);
-        router.push(`/my-tickets/${ticket.id}`);
+        router.push(`/payment/${ticket.id}`);
       },
       onError: (error) => {
         if (error instanceof ApiError && error.status === 409) {
@@ -110,7 +110,7 @@ export function BookingFlow({ showtimeId }: { showtimeId: string }) {
           <AlertDescription className="flex flex-wrap items-center gap-3">
             <HoldCountdown expiresAt={activeHold.expiresAt} />
             <Button asChild size="sm">
-              <Link href={`/my-tickets/${activeHold.id}`}>Xem chi tiết vé</Link>
+              <Link href={`/payment/${activeHold.id}`}>Tiếp tục thanh toán</Link>
             </Button>
           </AlertDescription>
         </Alert>
@@ -175,13 +175,13 @@ export function BookingFlow({ showtimeId }: { showtimeId: string }) {
               </Alert>
             )}
             <p className="text-xs text-muted-foreground">
-              Ghế được giữ trong 5 phút sau khi bấm giữ chỗ.
+              Ghế được giữ trong 5 phút sau khi bấm tiếp tục. Giá cuối cùng do hệ thống tính.
             </p>
           </CardContent>
           <CardFooter>
             <Button className="w-full" size="lg" disabled={started || selected.length === 0 || lost.length > 0 || reserve.isPending} onClick={onContinue}>
               {reserve.isPending && <Spinner />}
-              {me.data ? "Giữ ghế" : "Đăng nhập để đặt vé"}
+              {me.data ? "Giữ ghế và thanh toán" : "Đăng nhập để đặt vé"}
             </Button>
           </CardFooter>
         </Card>
