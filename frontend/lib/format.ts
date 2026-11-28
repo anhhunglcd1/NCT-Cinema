@@ -1,4 +1,4 @@
-import type { Showtime, TicketStatus } from "./api/types";
+import type { PaymentStatus, Showtime, TicketStatus } from "./api/types";
 
 /** Giờ suất chiếu và báo cáo đều tính theo giờ Việt Nam (Asia/Ho_Chi_Minh, UTC+7, không đổi giờ). */
 const VN_TIME_ZONE = "Asia/Ho_Chi_Minh";
@@ -96,6 +96,16 @@ export const TICKET_STATUS_LABEL: Record<TicketStatus, string> = {
   confirmed: "Đã xác nhận",
   cancelled: "Đã hủy",
   expired: "Hết hạn",
+};
+
+export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
+  pending: "Chờ thanh toán",
+  paid: "Đã thanh toán",
+  failed: "Thanh toán thất bại",
+  expired: "Hết hạn",
+  cancelled: "Đã hủy",
+  refunded: "Đã hoàn tiền",
+  requires_review: "Cần rạp kiểm tra",
 };
 
 export const RATING_LABEL: Record<string, string> = {

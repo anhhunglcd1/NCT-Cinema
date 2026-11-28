@@ -98,6 +98,15 @@ export interface Availability {
   seats: SeatAvailability[];
 }
 
+export interface TicketPayment {
+  ticketId: string;
+  provider: PaymentProvider;
+  status: PaymentStatus;
+  configured: boolean;
+  simulationEnabled: boolean;
+  expiresAt: string;
+}
+
 export interface CsrfToken {
   token: string;
   headerName: string;
