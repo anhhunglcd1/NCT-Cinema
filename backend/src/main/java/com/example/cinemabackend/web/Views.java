@@ -23,4 +23,6 @@ public final class Views {
     public record AdminCatalog(List<MovieView> movies, List<CinemaView> cinemas, List<RoomView> rooms, List<ShowtimeView> showtimes, List<TicketView> tickets) {}
     public record SeatView(String label, String status) {}
     public record Availability(String showtimeId, List<SeatView> seats) {}
+    public record PaymentView(String ticketId, String provider, String status, boolean configured, boolean simulationEnabled, Instant expiresAt) {}
 }
+
