@@ -4,8 +4,9 @@ import { CalendarDays, MapPin, Ticket as TicketIcon } from "lucide-react";
 import { formatDateTime, formatLongDay, formatVnd } from "@/lib/format";
 import type { Ticket } from "@/lib/api/types";
 import type { CatalogIndex } from "@/features/catalog/api";
-import { TicketStatusBadge } from "./ticket-status";
+import { PaymentStatusBadge, TicketStatusBadge } from "./ticket-status";
 
+/** Thông tin vé: ghép id trong TicketView với danh mục để có tên phim/rạp/phòng. */
 export function TicketSummary({ ticket, index }: { ticket: Ticket; index: CatalogIndex }) {
   const movie = index.movie(ticket.movieId);
   const cinema = index.cinema(ticket.cinemaId);
@@ -16,6 +17,7 @@ export function TicketSummary({ ticket, index }: { ticket: Ticket; index: Catalo
     <div className="space-y-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <TicketStatusBadge status={ticket.status} />
+        <PaymentStatusBadge status={ticket.paymentStatus} />
       </div>
       <h2 className="text-lg font-semibold">{movie?.title ?? "Phim không còn trong danh mục"}</h2>
       <p className="flex items-start gap-2 text-muted-foreground">

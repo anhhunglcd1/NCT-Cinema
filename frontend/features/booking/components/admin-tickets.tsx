@@ -17,7 +17,7 @@ import { api, errorMessage } from "@/lib/api/http";
 import { formatDateTime, formatDay, formatVnd, showtimeStart } from "@/lib/format";
 import type { Ticket, TicketStatus } from "@/lib/api/types";
 import { canCancel, seatsKey, ticketsKey } from "../api";
-import { TicketStatusBadge } from "./ticket-status";
+import { PaymentStatusBadge, TicketStatusBadge } from "./ticket-status";
 
 type Filter = "all" | TicketStatus;
 const FILTERS: { value: Filter; label: string }[] = [
@@ -107,14 +107,17 @@ export function AdminTickets() {
                   <TableCell>{t.seats.join(", ")}</TableCell>
                   <TableCell className="text-right tabular-nums">{formatVnd(t.total)}</TableCell>
                   <TableCell>
-                    <TicketStatusBadge status={t.status} />
+                    <div className="flex flex-col items-start gap-1">
+                      <TicketStatusBadge status={t.status} />
+                      <PaymentStatusBadge status={t.paymentStatus} />
+                    </div>
                   </TableCell>
                   <TableCell className="hidden text-xs lg:table-cell">{formatDateTime(t.bookedAt)}</TableCell>
                   <TableCell>
                     {upcoming && canCancel(t) && (
                       <ConfirmAction
                         title={`Hủy vé ${t.seats.join(", ")}?`}
-                        description="Ghế sẽ được trả lại."
+                        description="Ghế được trả lại. Vé thanh toán mô phỏng sẽ chuyển sang “đã hoàn tiền”."
                         confirmLabel="Hủy vé"
                         destructive
                         onConfirm={() =>
