@@ -1,5 +1,6 @@
 package com.example.cinemabackend.web;
 import jakarta.validation.constraints.*;
+import java.time.*;
 import java.util.List;
 public final class Requests {
     private Requests() {}
@@ -11,7 +12,10 @@ public final class Requests {
         @NotBlank @Size(max=3000) String synopsis, @Size(max=500) String trailerUrl) {}
     public record CinemaInput(@NotBlank @Size(max=100) String name, @NotBlank @Size(max=300) String address) {}
     public record RoomInput(@NotBlank String cinemaId, @NotBlank @Size(max=80) String name, @Min(1) @Max(20) int rows, @Min(1) @Max(24) int seatsPerRow) {}
+    public record ShowtimeInput(@NotBlank String movieId, @NotBlank String roomId, @NotBlank String cinemaId,
+        @NotNull LocalDate date, @NotNull LocalTime time, @Min(1000) @Max(10000000) long price) {}
     public record SeatInput(boolean enabled) {}
     public record BookingInput(@NotBlank String showtimeId, @NotEmpty @Size(max=480) List<@Pattern(regexp="[A-T]([1-9]|1[0-9]|2[0-4])") String> seats,
         @NotBlank @Size(max=80) String idempotencyKey) {}
 }
+
