@@ -151,3 +151,12 @@ export interface RoomInput {
   rows: number;
   seatsPerRow: number;
 }
+
+export interface ShowtimeInput {
+  movieId: string;
+  roomId: string;
+  cinemaId: string;
+  date: string;
+  time: string;
+  price: number;
+}
