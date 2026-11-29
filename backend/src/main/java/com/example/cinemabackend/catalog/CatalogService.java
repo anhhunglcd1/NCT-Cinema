@@ -36,10 +36,13 @@ public class CatalogService {
 
     @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED) public MovieView saveMovie(String id, Requests.MovieInput input) {
         Movie m = id==null ? new Movie() : movies.lockById(id).orElseThrow(() -> ApiException.notFound("phim"));
+        var scheduled = id==null ? List.<Showtime>of() : shows.findByMovieId(id);
+        lockRooms(scheduled);
         if (input.poster()!=null && !input.poster().isBlank() && !input.poster().matches("^(https?://|/(?!/)).*")) throw ApiException.badRequest("Đường dẫn poster phải dùng http, https hoặc đường dẫn ảnh nội bộ.");
         if (input.trailerUrl()!=null && !input.trailerUrl().isBlank() && !input.trailerUrl().matches("^https://(www\\.)?(youtube-nocookie\\.com|youtube\\.com)/embed/[A-Za-z0-9_-]{11}$")) throw ApiException.badRequest("Trailer cần là liên kết nhúng YouTube hợp lệ.");
         m.title=input.title().trim(); m.poster=Objects.requireNonNullElse(input.poster(),""); m.status=input.status(); m.genres=new ArrayList<>(input.genres().stream().map(String::trim).toList());
         m.duration=input.duration(); m.rating=input.rating(); m.synopsis=input.synopsis().trim(); m.trailerUrl=Objects.requireNonNullElse(input.trailerUrl(),"");
+        for (Showtime show : scheduled) validateOverlap(show);
         return new MovieView(movies.save(m));
     }
     @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED) public CinemaView saveCinema(String id,Requests.CinemaInput input) {
@@ -71,6 +74,25 @@ public class CatalogService {
             throw ApiException.conflict("Ghế đang có vé hoặc đang được giữ cho suất sắp chiếu.");
         seat.enabled=enabled; seats.save(seat); return view(r);
     }
+    @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED) public ShowtimeView saveShowtime(String id,Requests.ShowtimeInput input) {
+        Movie movie=movies.lockById(input.movieId()).orElseThrow(() -> ApiException.notFound("phim"));
+        Room room=lockRoom(input.roomId());
+        if (!room.cinema.id.equals(input.cinemaId())) throw ApiException.badRequest("Phòng không thuộc rạp đã chọn.");
+        Showtime s=id==null ? new Showtime() : shows.findById(id).orElseThrow(() -> ApiException.notFound("suất chiếu"));
+        if (id!=null && tickets.existsByShowtimeId(id)) throw ApiException.conflict("Suất chiếu đã có vé. Vui lòng tạo suất mới.");
+        if (id!=null && !s.room.id.equals(room.id)) throw ApiException.conflict("Vui lòng tạo suất mới khi đổi phòng chiếu.");
+        s.movie=movie; s.room=room; s.date=input.date(); s.time=input.time().withSecond(0).withNano(0); s.price=input.price();
+        if (!start(s).isAfter(Instant.now())) throw ApiException.badRequest("Suất chiếu phải bắt đầu trong tương lai.");
+        validateOverlap(s); return new ShowtimeView(shows.save(s));
+    }
+    private void validateOverlap(Showtime s) {
+        Instant from=start(s),to=from.plusSeconds(s.movie.duration*60L);
+        for (Showtime other:shows.findByRoomId(s.room.id)) {
+            if (other.id.equals(s.id)) continue;
+            Instant otherFrom=start(other),otherTo=otherFrom.plusSeconds(other.movie.duration*60L);
+            if (from.isBefore(otherTo) && to.isAfter(otherFrom)) throw ApiException.conflict("Phòng chiếu đã có phim trong khung giờ này.");
+        }
+    }
     private void removeShows(List<Showtime> values) {
         lockRooms(values);
         if (values.stream().anyMatch(s -> tickets.existsByShowtimeId(s.id))) throw ApiException.conflict("Dữ liệu đã có lịch sử vé nên không thể xóa.");
@@ -78,6 +100,9 @@ public class CatalogService {
     }
     @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED) public void deleteMovie(String id) {
         Movie m=movies.lockById(id).orElseThrow(() -> ApiException.notFound("phim")); removeShows(shows.findByMovieId(id)); movies.delete(m);
+    }
+    @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED) public void deleteShowtime(String id) {
+        Showtime s=shows.findById(id).orElseThrow(() -> ApiException.notFound("suất chiếu")); removeShows(List.of(s));
     }
     @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED) public void deleteRoom(String id) {
         Room r=lockRoom(id); removeShows(shows.findByRoomId(id)); seats.deleteByRoomId(id); seats.flush(); rooms.delete(r);
@@ -89,3 +114,4 @@ public class CatalogService {
         rooms.flush(); cinemas.delete(c);
     }
 }
+
