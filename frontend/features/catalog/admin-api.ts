@@ -10,11 +10,14 @@ import type {
   MovieInput,
   Room,
   RoomInput,
+  Showtime,
+  ShowtimeInput,
 } from "@/lib/api/types";
 import { catalogKey } from "./api";
 
 const adminCatalogKey = ["admin", "catalog"] as const;
 
+/** Danh mục đầy đủ + danh sách vé cho trang quản trị (GET /api/admin/catalog, cần quyền ADMIN). */
 export function useAdminCatalog() {
   return useQuery({
     queryKey: adminCatalogKey,
@@ -44,6 +47,8 @@ export const useSaveCinema = () => useAdminMutation(save<CinemaInput, Cinema>("/
 export const useDeleteCinema = () => useAdminMutation(remove("/api/admin/cinemas"));
 export const useSaveRoom = () => useAdminMutation(save<RoomInput, Room>("/api/admin/rooms"));
 export const useDeleteRoom = () => useAdminMutation(remove("/api/admin/rooms"));
+export const useSaveShowtime = () => useAdminMutation(save<ShowtimeInput, Showtime>("/api/admin/showtimes"));
+export const useDeleteShowtime = () => useAdminMutation(remove("/api/admin/showtimes"));
 
 export const useToggleSeat = () =>
   useAdminMutation(({ roomId, label, enabled }: { roomId: string; label: string; enabled: boolean }) =>
