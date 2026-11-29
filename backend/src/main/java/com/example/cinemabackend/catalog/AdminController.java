@@ -23,6 +23,9 @@ public class AdminController {
     @PutMapping("/rooms/{id}") public RoomView room(@PathVariable String id,@Valid @RequestBody Requests.RoomInput v) { return catalog.saveRoom(id,v); }
     @DeleteMapping("/rooms/{id}") @ResponseStatus(HttpStatus.NO_CONTENT) public void deleteRoom(@PathVariable String id) { catalog.deleteRoom(id); }
     @PatchMapping("/rooms/{id}/seats/{label}") public RoomView seat(@PathVariable String id,@PathVariable String label,@RequestBody Requests.SeatInput v) { return catalog.changeSeat(id,label,v.enabled()); }
+    @PostMapping("/showtimes") @ResponseStatus(HttpStatus.CREATED) public ShowtimeView showtime(@Valid @RequestBody Requests.ShowtimeInput v) { return catalog.saveShowtime(null,v); }
+    @PutMapping("/showtimes/{id}") public ShowtimeView showtime(@PathVariable String id,@Valid @RequestBody Requests.ShowtimeInput v) { return catalog.saveShowtime(id,v); }
+    @DeleteMapping("/showtimes/{id}") @ResponseStatus(HttpStatus.NO_CONTENT) public void deleteShowtime(@PathVariable String id) { catalog.deleteShowtime(id); }
     @GetMapping("/tickets") public List<TicketView> tickets(Authentication auth) { return bookings.list(auth,true); }
     @PostMapping("/tickets/{id}/cancel") public TicketView cancel(Authentication auth,@PathVariable String id) { return bookings.cancel(auth,id); }
 }
