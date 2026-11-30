@@ -30,6 +30,7 @@ function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname.startsWith(href);
 }
 
+/** Bản tĩnh hiển thị trong lúc chờ (đường dẫn hiện tại chỉ biết khi chạy). */
 export function SiteHeaderFallback() {
   return (
     <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur">
@@ -73,7 +74,8 @@ export function SiteHeader() {
               <SheetTitle>NCT Cinema</SheetTitle>
             </SheetHeader>
             <nav className="flex flex-col gap-1 px-4">
-              {[...NAV, ...(user?.role === "ADMIN" ? [{ href: "/admin/movies", label: "Quản trị" }] : [])].map((item) => (
+              {/* SheetClose: đóng menu ngay khi chọn trang. */}
+              {[...NAV, ...(user?.role === "ADMIN" ? [{ href: "/admin", label: "Quản trị" }] : [])].map((item) => (
                 <SheetClose asChild key={item.href}>
                   <Link
                     href={item.href}
@@ -110,7 +112,7 @@ export function SiteHeader() {
           ))}
           {user?.role === "ADMIN" && (
             <Link
-              href="/admin/movies"
+              href="/admin"
               className={cn(
                 "rounded-md px-3 py-1.5 text-sm transition-colors hover:text-foreground",
                 isActive(pathname, "/admin") ? "text-foreground" : "text-muted-foreground",
@@ -143,7 +145,7 @@ export function SiteHeader() {
                 </DropdownMenuItem>
                 {user.role === "ADMIN" && (
                   <DropdownMenuItem asChild>
-                    <Link href="/admin/movies">
+                    <Link href="/admin">
                       <Shield /> Trang quản trị
                     </Link>
                   </DropdownMenuItem>
