@@ -1,3 +1,6 @@
+// Kiểu dữ liệu khớp với các record trong backend/src/main/java/com/example/cinemabackend/web/Views.java
+// và Requests.java. Sửa file này khi API backend thay đổi.
+
 export type Role = "ADMIN" | "CUSTOMER";
 
 export interface User {
@@ -107,10 +110,21 @@ export interface TicketPayment {
   expiresAt: string;
 }
 
+export interface Revenue {
+  total: number;
+  ticketCount: number;
+  orderCount: number;
+  byMovie: Record<string, number>;
+  byMovieCount: Record<string, number>;
+  daily: Record<string, number>;
+}
+
 export interface CsrfToken {
   token: string;
   headerName: string;
 }
+
+// ---- Dữ liệu gửi lên (Requests.java) ----
 
 export interface RegisterInput {
   name: string;
