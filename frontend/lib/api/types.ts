@@ -61,7 +61,7 @@ export type PaymentStatus =
   | "cancelled"
   | "refunded"
   | "requires_review";
-export type PaymentProvider = "vnpay" | "mock" | (string & {});
+export type PaymentProvider = "vnpay" | "mock" | "bank" | (string & {});
 
 export interface Ticket {
   id: string;
@@ -108,6 +108,7 @@ export interface TicketPayment {
   configured: boolean;
   simulationEnabled: boolean;
   expiresAt: string;
+  bankTransfer?: { account: string; accountName: string } | null;
 }
 
 export interface Revenue {

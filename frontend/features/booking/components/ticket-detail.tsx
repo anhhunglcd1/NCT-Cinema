@@ -32,7 +32,7 @@ export function TicketDetail({ ticketId }: { ticketId: string }) {
   const t = ticket.data;
   const showtime = index.showtime(t.showtimeId);
   const notStarted = showtime ? showtimeStart(showtime).getTime() > now : false;
-  const paidByVnpay = t.paymentStatus === "paid" && t.paymentProvider === "vnpay";
+  const paidExternally = t.paymentStatus === "paid" && t.paymentProvider !== "mock";
 
   return (
     <div className="mx-auto max-w-xl space-y-4">
@@ -75,8 +75,8 @@ export function TicketDetail({ ticketId }: { ticketId: string }) {
               }
             />
           )}
-          {t.status === "confirmed" && paidByVnpay && (
-            <p className="text-xs text-muted-foreground">Vé đã thanh toán VNPAY: liên hệ rạp nếu cần hoàn tiền.</p>
+          {t.status === "confirmed" && paidExternally && (
+            <p className="text-xs text-muted-foreground">Liên hệ rạp nếu cần hoàn tiền cho vé đã thanh toán.</p>
           )}
         </CardFooter>
       </Card>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { CheckCircle2, CreditCard, FlaskConical, XCircle } from "lucide-react";
 import { toast } from "sonner";
@@ -16,6 +17,7 @@ import { TicketSummary } from "@/features/booking/components/ticket-summary";
 import { useCancelTicket, useTicket } from "@/features/booking/api";
 import { indexCatalog, useCatalog } from "@/features/catalog/api";
 import { ApiError, errorMessage } from "@/lib/api/http";
+import { formatVnd } from "@/lib/format";
 import { useNow } from "@/hooks/use-now";
 import { useRefetchAfter } from "@/hooks/use-refetch-after";
 import { useSimulatePayment, useStartVnpay, useTicketPayment } from "../payment";
@@ -47,6 +49,9 @@ export function PaymentPanel({ ticketId }: { ticketId: string }) {
   const p = payment.data;
   const holding = t.status === "pending" && new Date(t.expiresAt).getTime() > now;
   const busy = startVnpay.isPending || simulate.isPending || cancel.isPending;
+  const bank = p.bankTransfer;
+  const qrParams = new URLSearchParams({ amount: String(t.total), addInfo: t.id });
+  if (bank?.accountName) qrParams.set("accountName", bank.accountName);
 
   const refresh = () => {
     ticket.refetch();
@@ -72,7 +77,11 @@ export function PaymentPanel({ ticketId }: { ticketId: string }) {
             <Alert variant="destructive">
               <XCircle />
               <AlertTitle>{t.status === "cancelled" ? "Vé đã hủy" : "Đã hết thời gian giữ ghế"}</AlertTitle>
-              <AlertDescription>Ghế đã được trả lại. Bạn có thể đặt lại nếu suất chiếu còn chỗ.</AlertDescription>
+              <AlertDescription>
+                {p.provider === "bank"
+                  ? "Ghế đã được trả lại. Nếu bạn đã chuyển khoản, hãy liên hệ rạp kèm mã vé để được hỗ trợ."
+                  : "Ghế đã được trả lại. Bạn có thể đặt lại nếu suất chiếu còn chỗ."}
+              </AlertDescription>
             </Alert>
           )}
 
@@ -88,6 +97,30 @@ export function PaymentPanel({ ticketId }: { ticketId: string }) {
           {holding && (
             <div className="space-y-4">
               <HoldCountdown expiresAt={t.expiresAt} />
+              {p.provider === "bank" && (bank ? (
+                <div className="space-y-3 rounded-lg border p-4">
+                  <h3 className="font-medium">Chuyển khoản VietQR</h3>
+                  <Image
+                    src={`https://img.vietqr.io/image/SHB-${bank.account}-compact.svg?${qrParams}`}
+                    alt="Mã VietQR chuyển khoản SHB"
+                    width={260}
+                    height={260}
+                    unoptimized
+                    className="mx-auto h-auto rounded-md bg-white"
+                  />
+                  <dl className="grid gap-2 text-sm">
+                    <div><dt className="text-muted-foreground">Tài khoản SHB</dt><dd>{bank.account}{bank.accountName ? ` · ${bank.accountName}` : ""}</dd></div>
+                    <div><dt className="text-muted-foreground">Số tiền</dt><dd className="font-semibold">{formatVnd(t.total)}</dd></div>
+                    <div><dt className="text-muted-foreground">Nội dung chuyển khoản</dt><dd className="break-all font-mono">{t.id}</dd></div>
+                  </dl>
+                  <p className="text-sm text-muted-foreground">Rạp sẽ xác nhận vé sau khi đối chiếu tiền vào tài khoản. Nếu thời gian giữ ghế sắp hết, hãy liên hệ rạp trước khi chuyển khoản.</p>
+                  <Button type="button" variant="outline" onClick={refresh} disabled={ticket.isFetching || payment.isFetching}>
+                    Kiểm tra trạng thái
+                  </Button>
+                </div>
+              ) : (
+                <Alert variant="destructive"><AlertDescription>Tài khoản nhận chuyển khoản chưa được cấu hình.</AlertDescription></Alert>
+              ))}
               {p.provider === "vnpay" && !p.configured && (
                 <Alert variant="destructive">
                   <AlertTitle>Cổng VNPAY chưa được cấu hình</AlertTitle>
@@ -130,7 +163,9 @@ export function PaymentPanel({ ticketId }: { ticketId: string }) {
                 )}
                 <ConfirmAction
                   title={`Hủy giữ ghế ${t.seats.join(", ")}?`}
-                  description="Ghế sẽ được trả lại để người khác đặt."
+                  description={p.provider === "bank"
+                    ? "Ghế sẽ được trả lại. Nếu đã chuyển khoản, hãy liên hệ rạp trước khi hủy."
+                    : "Ghế sẽ được trả lại để người khác đặt."}
                   confirmLabel="Hủy giữ ghế"
                   onConfirm={() =>
                     cancel.mutate(t.id, {

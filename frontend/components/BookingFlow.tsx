@@ -79,7 +79,7 @@ export function BookingFlow({ showtimeId }: { showtimeId: string }) {
     const input = { showtimeId, seats: selected, idempotencyKey: keys.keyFor(showtimeId, selected) };
     reserve.mutate(input, {
       onSuccess: (ticket) => {
-        toast.success(`Đã giữ ghế ${ticket.seats.join(", ")} trong 5 phút.`);
+        toast.success(`Đã giữ ghế ${ticket.seats.join(", ")}.`);
         router.push(`/payment/${ticket.id}`);
       },
       onError: (error) => {
@@ -175,7 +175,7 @@ export function BookingFlow({ showtimeId }: { showtimeId: string }) {
               </Alert>
             )}
             <p className="text-xs text-muted-foreground">
-              Ghế được giữ trong 5 phút sau khi bấm tiếp tục. Giá cuối cùng do hệ thống tính.
+              Thời hạn giữ ghế sẽ hiển thị ở bước thanh toán.
             </p>
           </CardContent>
           <CardFooter>

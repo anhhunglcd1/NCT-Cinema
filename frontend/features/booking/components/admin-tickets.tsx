@@ -29,10 +29,10 @@ const FILTERS: { value: Filter; label: string }[] = [
 ];
 const PAGE = 50;
 
-function useAdminCancel() {
+function useAdminTicketAction(action: "cancel" | "confirm-transfer") {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => api<Ticket>(`/api/admin/tickets/${encodeURIComponent(id)}/cancel`, { method: "POST" }),
+    mutationFn: (id: string) => api<Ticket>(`/api/admin/tickets/${encodeURIComponent(id)}/${action}`, { method: "POST" }),
     onSuccess: (ticket) => {
       client.invalidateQueries({ queryKey: ["admin"] });
       client.invalidateQueries({ queryKey: ticketsKey });
@@ -43,7 +43,8 @@ function useAdminCancel() {
 
 export function AdminTickets() {
   const catalog = useAdminCatalog();
-  const cancel = useAdminCancel();
+  const cancel = useAdminTicketAction("cancel");
+  const confirm = useAdminTicketAction("confirm-transfer");
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(PAGE);
@@ -95,7 +96,7 @@ export function AdminTickets() {
               const upcoming = showtime ? showtimeStart(showtime).getTime() > now : false;
               return (
                 <TableRow key={t.id}>
-                  <TableCell className="font-mono text-xs">{t.id.slice(0, 15)}…</TableCell>
+                  <TableCell className="font-mono text-xs" title={t.id}>{t.id.slice(0, 15)}…</TableCell>
                   <TableCell>
                     <div className="max-w-52 truncate">{index.movie(t.movieId)?.title ?? t.movieId}</div>
                     {showtime && (
@@ -110,10 +111,29 @@ export function AdminTickets() {
                     <div className="flex flex-col items-start gap-1">
                       <TicketStatusBadge status={t.status} />
                       <PaymentStatusBadge status={t.paymentStatus} />
+                      {t.paymentProvider === "bank" && <span className="text-xs text-muted-foreground">Chuyển khoản</span>}
                     </div>
                   </TableCell>
                   <TableCell className="hidden text-xs lg:table-cell">{formatDateTime(t.bookedAt)}</TableCell>
                   <TableCell>
+                    <div className="flex gap-2">
+                    {upcoming && t.status === "pending" && t.paymentStatus === "pending" && t.paymentProvider === "bank" && (
+                      <ConfirmAction
+                        title="Xác nhận đã nhận chuyển khoản?"
+                        description={`Chỉ xác nhận sau khi thấy ${formatVnd(t.total)} đã vào tài khoản SHB với nội dung ${t.id}.`}
+                        confirmLabel="Đã nhận tiền"
+                        onConfirm={() =>
+                          confirm.mutate(t.id, {
+                            onSuccess: () => toast.success("Đã xác nhận thanh toán và phát hành vé."),
+                            onError: (e) => {
+                              toast.error(errorMessage(e));
+                              catalog.refetch();
+                            },
+                          })
+                        }
+                        trigger={<Button size="sm" disabled={confirm.isPending || cancel.isPending}>Xác nhận</Button>}
+                      />
+                    )}
                     {upcoming && canCancel(t) && (
                       <ConfirmAction
                         title={`Hủy vé ${t.seats.join(", ")}?`}
@@ -127,12 +147,13 @@ export function AdminTickets() {
                           })
                         }
                         trigger={
-                          <Button variant="outline" size="sm" disabled={cancel.isPending}>
+                          <Button variant="outline" size="sm" disabled={cancel.isPending || confirm.isPending}>
                             Hủy
                           </Button>
                         }
                       />
                     )}
+                    </div>
                   </TableCell>
                 </TableRow>
               );

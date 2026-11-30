@@ -5,12 +5,11 @@ import { api } from "@/lib/api/http";
 import type { Availability, BookingInput, Ticket } from "@/lib/api/types";
 
 /**
- * Vé hủy được khi: đang giữ chỗ, hoặc đã xác nhận nhưng không phải thanh toán VNPAY thật
- * (vé VNPAY đã trả tiền phải để rạp xử lý hoàn tiền — backend cũng chặn). Gọi kèm điều kiện suất chưa chiếu.
+ * Vé đã thanh toán thật cần rạp xử lý hoàn tiền. Gọi kèm điều kiện suất chưa chiếu.
  */
 export function canCancel(ticket: Ticket): boolean {
   if (ticket.status === "pending") return true;
-  return ticket.status === "confirmed" && !(ticket.paymentStatus === "paid" && ticket.paymentProvider === "vnpay");
+  return ticket.status === "confirmed" && (ticket.paymentStatus !== "paid" || ticket.paymentProvider === "mock");
 }
 
 export const seatsKey =(showtimeId: string) => ["seats", showtimeId] as const;

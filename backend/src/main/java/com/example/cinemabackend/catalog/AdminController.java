@@ -29,6 +29,7 @@ public class AdminController {
     @DeleteMapping("/showtimes/{id}") @ResponseStatus(HttpStatus.NO_CONTENT) public void deleteShowtime(@PathVariable String id) { catalog.deleteShowtime(id); }
     @GetMapping("/tickets") public List<TicketView> tickets(Authentication auth) { return bookings.list(auth,true); }
     @PostMapping("/tickets/{id}/cancel") public TicketView cancel(Authentication auth,@PathVariable String id) { return bookings.cancel(auth,id); }
+    @PostMapping("/tickets/{id}/confirm-transfer") public TicketView confirmTransfer(@PathVariable String id) { return bookings.confirmTransfer(id); }
     @GetMapping("/revenue") public Map<String,Object> revenue(@RequestParam(required=false) LocalDate from,@RequestParam(required=false) LocalDate to) { return bookings.revenue(from,to); }
 }
 

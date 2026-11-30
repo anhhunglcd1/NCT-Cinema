@@ -16,7 +16,7 @@ export default function HomePage() {
           <p className="text-sm font-medium text-primary">NCT Cinema</p>
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Chọn phim, chọn ghế, thanh toán trong vài phút.</h1>
           <p className="text-muted-foreground">
-            Xem lịch chiếu tại các rạp NCT, giữ ghế trong 5 phút và thanh toán an toàn qua VNPAY.
+            Xem lịch chiếu tại các rạp NCT, chọn ghế và thanh toán trực tuyến.
           </p>
           <div className="flex flex-wrap gap-3">
             <Button asChild size="lg">

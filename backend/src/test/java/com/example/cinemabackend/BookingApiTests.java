@@ -69,6 +69,28 @@ class BookingApiTests {
         });
     }
 
+    @Test void onlyAdminCanConfirmBankTransferWhileSeatsAreHeld() throws Exception {
+        var owner = customer();
+        String show = fixture();
+        String id = reserve(owner, show, List.of("A1"), UUID.randomUUID().toString()).get("id").asString();
+        String expiredId = reserve(owner, show, List.of("A2"), UUID.randomUUID().toString()).get("id").asString();
+        new TransactionTemplate(transactionManager).executeWithoutResult(tx -> {
+            payments.findByTicketId(id).orElseThrow().provider = "bank";
+            payments.findByTicketId(expiredId).orElseThrow().provider = "bank";
+            tickets.findById(expiredId).orElseThrow().expiresAt = Instant.now().minusSeconds(1);
+        });
+        var admin = login("admin@test.local", "AdminTest123!");
+        String path = "/api/admin/tickets/" + id + "/confirm-transfer";
+        write(post(path), Map.of(), owner).andExpect(status().isForbidden());
+        write(post(path), Map.of(), admin).andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("confirmed"))
+            .andExpect(jsonPath("$.paymentStatus").value("paid"));
+        write(post(path), Map.of(), admin).andExpect(status().isOk());
+        write(post("/api/admin/tickets/" + expiredId + "/confirm-transfer"), Map.of(), admin)
+            .andExpect(status().isConflict());
+        write(post("/api/tickets/" + id + "/cancel"), Map.of(), owner).andExpect(status().isConflict());
+    }
+
     @Test void loginPersistsSessionAndCsrfTokenWorksWithoutTestBypass() throws Exception {
         var initial=mvc.perform(get("/api/auth/csrf")).andExpect(status().isOk()).andReturn();
         var token=body(initial);

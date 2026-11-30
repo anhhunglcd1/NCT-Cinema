@@ -18,6 +18,7 @@ public class BookingService {
     private final UserRepository users; private final RoomRepository rooms; private final SeatRepository seats;
     private final ShowtimeRepository shows; private final TicketRepository tickets; private final ReservationRepository reservations; private final PaymentRepository payments;
     private final String provider; private final boolean mockEnabled;
+    private static final long BANK_HOLD_SECONDS = 1800;
     public BookingService(UserRepository users, RoomRepository rooms, SeatRepository seats, ShowtimeRepository shows, TicketRepository tickets, ReservationRepository reservations, PaymentRepository payments,
         @Value("${app.payment.provider:vnpay}") String provider,@Value("${app.payment.mock-enabled:false}") boolean mockEnabled) {
         this.users=users; this.rooms=rooms; this.seats=seats; this.shows=shows; this.tickets=tickets; this.reservations=reservations; this.payments=payments; this.provider=provider; this.mockEnabled=mockEnabled;
@@ -63,7 +64,8 @@ public class BookingService {
         }
         Ticket t=new Ticket(); t.id="NCT"+UUID.randomUUID().toString().replace("-",""); t.owner=owner; t.showtime=show;
         t.seats=new ArrayList<>(input.seats()); t.total=Math.multiplyExact(show.price,chosen.size()); t.bookedAt=now;
-        t.expiresAt=start.isBefore(now.plusSeconds(300)) ? start : now.plusSeconds(300); t.idempotencyKey=input.idempotencyKey();
+        Instant holdUntil = now.plusSeconds("bank".equals(provider) ? BANK_HOLD_SECONDS : 300);
+        t.expiresAt=start.isBefore(holdUntil) ? start : holdUntil; t.idempotencyKey=input.idempotencyKey();
         tickets.saveAndFlush(t);
         for (Seat seat:chosen) { var r=new SeatReservation(); r.showtime=show; r.seat=seat; r.ticket=t; reservations.save(r); }
         Payment p=new Payment(); p.ticket=t; p.provider=provider; payments.save(p);
@@ -100,7 +102,7 @@ public class BookingService {
         Ticket t=requireOwner(auth,id); Payment p=payment(t);
         if ("cancelled".equals(t.status) || "expired".equals(t.status)) return view(t);
         if (!CatalogService.start(t.showtime).isAfter(Instant.now())) throw ApiException.conflict("Suất chiếu đã bắt đầu, không thể hủy vé.");
-        if ("paid".equals(p.status) && "vnpay".equals(p.provider)) throw ApiException.conflict("Vé đã thanh toán VNPAY. Vui lòng liên hệ rạp để xử lý hoàn tiền.");
+        if ("paid".equals(p.status) && !"mock".equals(p.provider)) throw ApiException.conflict("Vé đã thanh toán. Vui lòng liên hệ rạp để xử lý hoàn tiền.");
         t.status="cancelled"; reservations.release(t.id); p.status="paid".equals(p.status) ? "refunded" : "cancelled";
         return view(t);
     }
@@ -111,6 +113,21 @@ public class BookingService {
         if (!"pending".equals(t.status) || !t.expiresAt.isAfter(Instant.now())) throw ApiException.conflict("Vé đã hết hạn hoặc đã hủy.");
         t.status="confirmed"; p.status="paid"; p.paidAt=Instant.now(); p.transactionNo="MOCK-"+UUID.randomUUID();
         return view(t);
+    }
+    public TicketView confirmTransfer(String id) {
+        Ticket ticket = lockTicket(id);
+        Payment payment = payment(ticket);
+        if (!"bank".equals(payment.provider)) throw ApiException.conflict("Vé này không thanh toán bằng chuyển khoản.");
+        if ("confirmed".equals(ticket.status) && "paid".equals(payment.status)) return view(ticket);
+        Instant now = Instant.now();
+        if (!"pending".equals(ticket.status) || !"pending".equals(payment.status) || !ticket.expiresAt.isAfter(now)
+            || !CatalogService.start(ticket.showtime).isAfter(now)) {
+            throw ApiException.conflict("Vé đã hết thời gian giữ ghế hoặc đã hủy. Kiểm tra giao dịch để xử lý hoàn tiền nếu cần.");
+        }
+        ticket.status = "confirmed";
+        payment.status = "paid";
+        payment.paidAt = now;
+        return view(ticket);
     }
     public Map<String,Object> revenue(LocalDate from,LocalDate to) {
         if (from!=null && to!=null && from.isAfter(to)) throw ApiException.badRequest("Ngày bắt đầu phải trước ngày kết thúc.");
