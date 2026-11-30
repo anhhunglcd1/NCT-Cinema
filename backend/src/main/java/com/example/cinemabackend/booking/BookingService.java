@@ -112,6 +112,14 @@ public class BookingService {
         t.status="confirmed"; p.status="paid"; p.paidAt=Instant.now(); p.transactionNo="MOCK-"+UUID.randomUUID();
         return view(t);
     }
+    public Map<String,Object> revenue(LocalDate from,LocalDate to) {
+        if (from!=null && to!=null && from.isAfter(to)) throw ApiException.badRequest("Ngày bắt đầu phải trước ngày kết thúc.");
+        var paid=tickets.findAllByOrderByBookedAtDesc().stream().filter(t -> "confirmed".equals(t.status) && "paid".equals(payment(t).status))
+            .filter(t -> { LocalDate day=t.bookedAt.atZone(CatalogService.ZONE).toLocalDate(); return (from==null || !day.isBefore(from)) && (to==null || !day.isAfter(to)); }).toList();
+        Map<String,Long> byMovie=new LinkedHashMap<>(),byMovieCount=new LinkedHashMap<>(),daily=new TreeMap<>();
+        for (Ticket t:paid) { byMovie.merge(t.showtime.movie.id,t.total,Long::sum); byMovieCount.merge(t.showtime.movie.id,(long)t.seats.size(),Long::sum); daily.merge(t.bookedAt.atZone(CatalogService.ZONE).toLocalDate().toString(),t.total,Long::sum); }
+        return Map.of("total",paid.stream().mapToLong(t->t.total).sum(),"ticketCount",paid.stream().mapToInt(t->t.seats.size()).sum(),"orderCount",paid.size(),"byMovie",byMovie,"byMovieCount",byMovieCount,"daily",daily);
+    }
     public boolean simulationEnabled() { return mockEnabled && "mock".equals(provider); }
     public void expireHolds() {
         tickets.expiredRoomIds(Instant.now()).stream().sorted().forEach(id -> { lockRoom(id); expireRoom(id); });
@@ -119,3 +127,4 @@ public class BookingService {
     public void cancelGatewayFailure(Ticket ticket) { ticket.status="cancelled"; reservations.release(ticket.id); }
     public String provider() { return provider; }
 }
+
