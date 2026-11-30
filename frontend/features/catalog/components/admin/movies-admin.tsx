@@ -70,7 +70,7 @@ export function MoviesAdmin() {
                 <TableCell>
                   <div className="font-medium">{movie.title}</div>
                   <div className="text-xs text-muted-foreground">
-                    {movie.rating} · <span className="font-mono">{movie.id}</span>
+                    {movie.rating}
                   </div>
                 </TableCell>
                 <TableCell>
