@@ -124,11 +124,20 @@ class BookingApiTests {
         write(post("/api/tickets/"+next+"/payment/simulate"),Map.of(),owner).andExpect(status().isConflict());
         reserve(owner,show,List.of("A1"),UUID.randomUUID().toString());
     }
-    @Test void confirmedMockPaymentsAreIdempotentAndCancelRefundsPayment() throws Exception {
-        var owner=customer();
+    @Test void confirmedMockPaymentsAreIdempotentAndCancelledPaymentsLeaveRevenue() throws Exception {
+        var owner=customer(); var admin=login("admin@test.local","AdminTest123!");
         String id=reserve(owner,fixture(),List.of("A1","A2"),UUID.randomUUID().toString()).get("id").asString();
-        for (int i=0;i<2;i++) write(post("/api/tickets/"+id+"/payment/simulate"),Map.of(),owner).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("confirmed")).andExpect(jsonPath("$.paymentStatus").value("paid"));
-        write(post("/api/tickets/"+id+"/cancel"),Map.of(),owner).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("cancelled")).andExpect(jsonPath("$.paymentStatus").value("refunded"));
+        var initialReport=body(mvc.perform(get("/api/admin/revenue").session(admin)).andExpect(status().isOk()).andReturn());
+        long before=initialReport.get("total").asLong();
+        var initialMovieCount=initialReport.get("byMovieCount").get("dune-two");
+        long beforeMovieSeats=initialMovieCount==null ? 0 : initialMovieCount.asLong();
+        for (int i=0;i<2;i++) write(post("/api/tickets/"+id+"/payment/simulate"),Map.of(),owner).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("confirmed"));
+        var paidReport=body(mvc.perform(get("/api/admin/revenue").session(admin)).andExpect(status().isOk()).andReturn());
+        long paid=paidReport.get("total").asLong();
+        assertEquals(beforeMovieSeats+2,paidReport.get("byMovieCount").get("dune-two").asLong());
+        assertEquals(170000,paid-before);
+        write(post("/api/tickets/"+id+"/cancel"),Map.of(),owner).andExpect(status().isOk()).andExpect(jsonPath("$.paymentStatus").value("refunded"));
+        long after=body(mvc.perform(get("/api/admin/revenue").session(admin)).andReturn()).get("total").asLong(); assertEquals(before,after);
     }
     @Test void bookedSchedulesLayoutsAndSeatsAreProtected() throws Exception {
         String show=fixture(); var owner=customer(); var admin=login("admin@test.local","AdminTest123!");
