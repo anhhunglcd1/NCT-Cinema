@@ -15,15 +15,20 @@ public class CatalogService {
     private final MovieRepository movies; private final CinemaRepository cinemas; private final RoomRepository rooms;
     private final SeatRepository seats; private final ShowtimeRepository shows; private final TicketRepository tickets;
     private final ReservationRepository reservations;
+    private final MoviePosterRepository posters;
     public static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
-    public CatalogService(MovieRepository movies, CinemaRepository cinemas, RoomRepository rooms, SeatRepository seats, ShowtimeRepository shows, TicketRepository tickets, ReservationRepository reservations) {
+    public CatalogService(MovieRepository movies, CinemaRepository cinemas, RoomRepository rooms, SeatRepository seats, ShowtimeRepository shows, TicketRepository tickets, ReservationRepository reservations, MoviePosterRepository posters) {
         this.movies=movies; this.cinemas=cinemas; this.rooms=rooms; this.seats=seats; this.shows=shows; this.tickets=tickets; this.reservations=reservations;
+        this.posters = posters;
     }
     public static String normalize(String value) { return Normalizer.normalize(value.toLowerCase(Locale.ROOT),Normalizer.Form.NFD).replaceAll("\\p{M}","").replace('đ','d'); }
     public static Instant start(Showtime s) { return s.date.atTime(s.time).atZone(ZONE).toInstant(); }
     public Catalog catalog() { return new Catalog(movieList(null,null),cinemas.findAll().stream().map(CinemaView::new).toList(),rooms.findAll().stream().map(this::view).toList(),showList(null,null,null)); }
     public RoomView view(Room r) { return new RoomView(r.id,r.cinema.id,r.name,r.rows,r.seatsPerRow,seats.findByRoomIdOrderByLabel(r.id).stream().filter(s -> !s.enabled).map(s -> s.label).toList()); }
     public MovieView movie(String id) { return new MovieView(requireMovie(id)); }
+    public MoviePoster poster(String movieId) {
+        return posters.findById(movieId).orElseThrow(() -> ApiException.notFound("poster"));
+    }
     public List<MovieView> movieList(String query,String status) {
         return movies.findAll().stream().filter(m -> status==null || status.equals(m.status)).filter(m -> query==null || normalize(m.title+" "+String.join(" ",m.genres)).contains(normalize(query))).map(MovieView::new).toList();
     }
@@ -38,12 +43,49 @@ public class CatalogService {
         Movie m = id==null ? new Movie() : movies.lockById(id).orElseThrow(() -> ApiException.notFound("phim"));
         var scheduled = id==null ? List.<Showtime>of() : shows.findByMovieId(id);
         lockRooms(scheduled);
+        String previousPoster = m.poster;
         if (input.poster()!=null && !input.poster().isBlank() && !input.poster().matches("^(https?://|/(?!/)).*")) throw ApiException.badRequest("Đường dẫn poster phải dùng http, https hoặc đường dẫn ảnh nội bộ.");
         if (input.trailerUrl()!=null && !input.trailerUrl().isBlank() && !input.trailerUrl().matches("^https://(www\\.)?(youtube-nocookie\\.com|youtube\\.com)/embed/[A-Za-z0-9_-]{11}$")) throw ApiException.badRequest("Trailer cần là liên kết nhúng YouTube hợp lệ.");
         m.title=input.title().trim(); m.poster=Objects.requireNonNullElse(input.poster(),""); m.status=input.status(); m.genres=new ArrayList<>(input.genres().stream().map(String::trim).toList());
         m.duration=input.duration(); m.rating=input.rating(); m.synopsis=input.synopsis().trim(); m.trailerUrl=Objects.requireNonNullElse(input.trailerUrl(),"");
         for (Showtime show : scheduled) validateOverlap(show);
-        return new MovieView(movies.save(m));
+        m = movies.save(m);
+        String uploadedPath = "/api/movies/" + m.id + "/poster";
+        if (input.posterImage() != null) {
+            posters.save(decodePoster(m.id, input.posterImage()));
+            m.poster = uploadedPath;
+        } else if (uploadedPath.equals(previousPoster) && !uploadedPath.equals(m.poster)) {
+            posters.deleteById(m.id);
+        }
+        return new MovieView(m);
+    }
+
+    private static MoviePoster decodePoster(String movieId, String dataUrl) {
+        int separator = dataUrl.indexOf(',');
+        String header = separator < 0 ? "" : dataUrl.substring(0, separator);
+        String contentType = switch (header) {
+            case "data:image/jpeg;base64" -> "image/jpeg";
+            case "data:image/png;base64" -> "image/png";
+            default -> throw ApiException.badRequest("Poster phải là ảnh JPG hoặc PNG.");
+        };
+        byte[] image;
+        try {
+            image = Base64.getDecoder().decode(dataUrl.substring(separator + 1));
+        } catch (IllegalArgumentException e) {
+            throw ApiException.badRequest("Dữ liệu ảnh poster không hợp lệ.");
+        }
+        if (image.length > MoviePoster.MAX_BYTES) {
+            throw ApiException.badRequest("Poster tối đa 1 MB.");
+        }
+        byte[] signature = HexFormat.of().parseHex(contentType.equals("image/png") ? "89504e470d0a1a0a" : "ffd8ff");
+        if (image.length < signature.length || !Arrays.equals(image, 0, signature.length, signature, 0, signature.length)) {
+            throw ApiException.badRequest("Dữ liệu ảnh poster không hợp lệ.");
+        }
+        MoviePoster poster = new MoviePoster();
+        poster.movieId = movieId;
+        poster.contentType = contentType;
+        poster.image = image;
+        return poster;
     }
     @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED) public CinemaView saveCinema(String id,Requests.CinemaInput input) {
         Cinema c = id==null ? new Cinema() : cinemas.findById(id).orElseThrow(() -> ApiException.notFound("rạp"));
@@ -99,7 +141,9 @@ public class CatalogService {
         shows.deleteAll(values); shows.flush();
     }
     @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED) public void deleteMovie(String id) {
-        Movie m=movies.lockById(id).orElseThrow(() -> ApiException.notFound("phim")); removeShows(shows.findByMovieId(id)); movies.delete(m);
+        Movie m=movies.lockById(id).orElseThrow(() -> ApiException.notFound("phim")); removeShows(shows.findByMovieId(id));
+        posters.deleteById(id);
+        movies.delete(m);
     }
     @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED) public void deleteShowtime(String id) {
         Showtime s=shows.findById(id).orElseThrow(() -> ApiException.notFound("suất chiếu")); removeShows(List.of(s));

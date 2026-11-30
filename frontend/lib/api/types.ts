@@ -146,6 +146,7 @@ export interface BookingInput {
 export interface MovieInput {
   title: string;
   poster: string;
+  posterImage?: string;
   status: MovieStatus;
   genres: string[];
   duration: number;

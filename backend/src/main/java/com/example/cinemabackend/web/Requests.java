@@ -9,7 +9,8 @@ public final class Requests {
     public record MovieInput(@NotBlank @Size(max=150) String title, @Size(max=800) String poster,
         @NotBlank @Pattern(regexp="nowPlaying|comingSoon") String status, @NotNull @Size(max=12) List<@NotBlank @Size(max=80) String> genres,
         @Min(1) @Max(600) int duration, @NotBlank @Pattern(regexp="P|K|T13|T16|T18") String rating,
-        @NotBlank @Size(max=3000) String synopsis, @Size(max=500) String trailerUrl) {}
+        @NotBlank @Size(max=3000) String synopsis, @Size(max=500) String trailerUrl,
+        @Size(max=1_398_128) String posterImage) {}
     public record CinemaInput(@NotBlank @Size(max=100) String name, @NotBlank @Size(max=300) String address) {}
     public record RoomInput(@NotBlank String cinemaId, @NotBlank @Size(max=80) String name, @Min(1) @Max(20) int rows, @Min(1) @Max(24) int seatsPerRow) {}
     public record ShowtimeInput(@NotBlank String movieId, @NotBlank String roomId, @NotBlank String cinemaId,

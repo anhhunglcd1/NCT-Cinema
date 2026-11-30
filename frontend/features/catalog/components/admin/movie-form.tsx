@@ -1,6 +1,7 @@
 "use client";
 
-import { Controller, useForm } from "react-hook-form";
+import { useState } from "react";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
@@ -15,6 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { errorMessage } from "@/lib/api/http";
 import type { Movie } from "@/lib/api/types";
 import { useSaveMovie } from "../../admin-api";
+import { Poster } from "../poster";
 
 // Khớp Requests.MovieInput + kiểm tra trong CatalogService.saveMovie.
 const schema = z.object({
@@ -52,6 +54,9 @@ function splitGenres(value: string) {
 
 export function MovieForm({ movie, onDone }: { movie?: Movie; onDone: () => void }) {
   const saveMovie = useSaveMovie();
+  const [posterImage, setPosterImage] = useState<string>();
+  const [posterError, setPosterError] = useState<string>();
+  const [readingPoster, setReadingPoster] = useState(false);
   const form = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -66,10 +71,26 @@ export function MovieForm({ movie, onDone }: { movie?: Movie; onDone: () => void
     },
   });
   const errors = form.formState.errors;
+  const posterUrl = useWatch({ control: form.control, name: "poster" }).trim();
+  const posterPreview = posterImage || (/^(https?:\/\/|\/(?!\/))/.test(posterUrl) ? posterUrl : "");
+
+  function choosePoster(file: File) {
+    setPosterError(undefined);
+    if (!["image/jpeg", "image/png"].includes(file.type) || file.size === 0 || file.size > 1_048_576) {
+      setPosterError("Chọn ảnh JPG hoặc PNG dung lượng tối đa 1 MB.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => setPosterImage(String(reader.result));
+    reader.onerror = () => setPosterError("Không đọc được ảnh. Vui lòng chọn lại.");
+    reader.onloadend = () => setReadingPoster(false);
+    setReadingPoster(true);
+    reader.readAsDataURL(file);
+  }
 
   const onSubmit = form.handleSubmit((values) =>
     saveMovie.mutate(
-      { id: movie?.id, input: { ...values, genres: splitGenres(values.genres) } },
+      { id: movie?.id, input: { ...values, posterImage, genres: splitGenres(values.genres) } },
       {
         onSuccess: () => {
           toast.success(movie ? "Đã cập nhật phim." : "Đã thêm phim.");
@@ -144,10 +165,42 @@ export function MovieForm({ movie, onDone }: { movie?: Movie; onDone: () => void
           <FieldDescription>Phân tách bằng dấu phẩy.</FieldDescription>
           <FieldError errors={[errors.genres]} />
         </Field>
-        <Field data-invalid={!!errors.poster}>
+        <Field data-invalid={!!posterError || !!errors.poster}>
           <FieldLabel htmlFor="movie-poster">Poster</FieldLabel>
-          <Input id="movie-poster" placeholder="https://… hoặc /posters/ten-file.jpg" {...form.register("poster")} />
-          <FieldError errors={[errors.poster]} />
+          <Input
+            id="movie-poster"
+            type="file"
+            accept="image/jpeg,image/png"
+            disabled={readingPoster || saveMovie.isPending}
+            aria-describedby="movie-poster-hint"
+            aria-invalid={!!posterError}
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = "";
+              if (file) choosePoster(file);
+            }}
+          />
+          <FieldDescription id="movie-poster-hint">JPG hoặc PNG, tối đa 1 MB.</FieldDescription>
+          {posterError && <FieldError>{posterError}</FieldError>}
+          {posterPreview && (
+            <Poster key={posterPreview} src={posterPreview} title={movie?.title ?? "đang thêm"} className="w-24" sizes="96px" />
+          )}
+          {posterImage && (
+            <Button type="button" variant="outline" className="self-start" onClick={() => setPosterImage(undefined)}>
+              Bỏ ảnh vừa chọn
+            </Button>
+          )}
+          <details open={errors.poster ? true : undefined}>
+            <summary className="cursor-pointer text-sm">Dùng đường dẫn ảnh</summary>
+            <FieldLabel className="sr-only" htmlFor="movie-poster-url">Đường dẫn ảnh poster</FieldLabel>
+            <Input
+              id="movie-poster-url"
+              className="mt-2"
+              placeholder="https://…"
+              {...form.register("poster", { onChange: () => setPosterImage(undefined) })}
+            />
+            <FieldError errors={[errors.poster]} />
+          </details>
         </Field>
         <Field data-invalid={!!errors.trailerUrl}>
           <FieldLabel htmlFor="movie-trailer">Trailer (link nhúng YouTube)</FieldLabel>
@@ -166,7 +219,7 @@ export function MovieForm({ movie, onDone }: { movie?: Movie; onDone: () => void
             Hủy
           </Button>
         </DialogClose>
-        <Button type="submit" disabled={saveMovie.isPending}>
+        <Button type="submit" disabled={saveMovie.isPending || readingPoster}>
           {saveMovie.isPending && <Spinner />} {movie ? "Lưu thay đổi" : "Thêm phim"}
         </Button>
       </DialogFooter>
