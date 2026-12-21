@@ -183,3 +183,5 @@ export interface ShowtimeInput {
   time: string;
   price: number;
 }
+
+export type ShowtimeBatchInput = Omit<ShowtimeInput, "time"> & { times: string[] };

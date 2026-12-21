@@ -176,21 +176,55 @@ public class CatalogService {
     }
     @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED) public ShowtimeView saveShowtime(String id,Requests.ShowtimeInput input) {
         Movie movie=movies.lockById(input.movieId()).orElseThrow(() -> ApiException.notFound("phim"));
-        Room room=lockRoom(input.roomId());
-        if (!room.cinema.id.equals(input.cinemaId())) throw ApiException.badRequest("Phòng không thuộc rạp đã chọn.");
+        Room room=lockShowtimeRoom(input.roomId(), input.cinemaId());
         Showtime s=id==null ? new Showtime() : shows.findById(id).orElseThrow(() -> ApiException.notFound("suất chiếu"));
         if (id!=null && tickets.existsByShowtimeId(id)) throw ApiException.conflict("Suất chiếu đã có vé. Vui lòng tạo suất mới.");
         if (id!=null && !s.room.id.equals(room.id)) throw ApiException.conflict("Vui lòng tạo suất mới khi đổi phòng chiếu.");
-        s.movie=movie; s.room=room; s.date=input.date(); s.time=input.time().withSecond(0).withNano(0); s.price=input.price();
-        if (!start(s).isAfter(Instant.now())) throw ApiException.badRequest("Suất chiếu phải bắt đầu trong tương lai.");
+        setShowtime(s, movie, room, input.date(), input.time(), input.price());
         validateOverlap(s); return new ShowtimeView(shows.save(s));
     }
+
+    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
+    public List<ShowtimeView> createShowtimes(Requests.ShowtimeBatchInput input) {
+        Movie movie = movies.lockById(input.movieId()).orElseThrow(() -> ApiException.notFound("phim"));
+        Room room = lockShowtimeRoom(input.roomId(), input.cinemaId());
+        List<Showtime> scheduled = new ArrayList<>(shows.findByRoomId(room.id));
+        List<Showtime> created = new ArrayList<>();
+        for (LocalTime time : input.times()) {
+            Showtime showtime = new Showtime();
+            setShowtime(showtime, movie, room, input.date(), time, input.price());
+            validateOverlap(showtime, scheduled);
+            scheduled.add(showtime);
+            created.add(showtime);
+        }
+        return shows.saveAll(created).stream().map(ShowtimeView::new).toList();
+    }
+
+    private Room lockShowtimeRoom(String roomId, String cinemaId) {
+        Room room = lockRoom(roomId);
+        if (!room.cinema.id.equals(cinemaId)) throw ApiException.badRequest("Phòng không thuộc rạp đã chọn.");
+        return room;
+    }
+
+    private static void setShowtime(Showtime showtime, Movie movie, Room room, LocalDate date, LocalTime time, long price) {
+        showtime.movie = movie;
+        showtime.room = room;
+        showtime.date = date;
+        showtime.time = time.withSecond(0).withNano(0);
+        showtime.price = price;
+        if (!start(showtime).isAfter(Instant.now())) throw ApiException.badRequest("Suất chiếu phải bắt đầu trong tương lai.");
+    }
+
     private void validateOverlap(Showtime s) {
+        validateOverlap(s, shows.findByRoomId(s.room.id));
+    }
+
+    private void validateOverlap(Showtime s, List<Showtime> roomSchedule) {
         Instant from=start(s),to=from.plusSeconds(s.movie.duration*60L);
-        for (Showtime other:shows.findByRoomId(s.room.id)) {
+        for (Showtime other:roomSchedule) {
             if (other.id.equals(s.id)) continue;
             Instant otherFrom=start(other),otherTo=otherFrom.plusSeconds(other.movie.duration*60L);
-            if (from.isBefore(otherTo) && to.isAfter(otherFrom)) throw ApiException.conflict("Phòng chiếu đã có phim trong khung giờ này.");
+            if (from.isBefore(otherTo) && to.isAfter(otherFrom)) throw ApiException.conflict("Suất " + s.time + " trùng lịch trong cùng phòng chiếu.");
         }
     }
     private void removeShows(List<Showtime> values) {

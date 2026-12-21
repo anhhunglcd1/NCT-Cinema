@@ -11,6 +11,7 @@ import type {
   Room,
   RoomInput,
   Showtime,
+  ShowtimeBatchInput,
   ShowtimeInput,
 } from "@/lib/api/types";
 import { catalogKey } from "./api";
@@ -48,6 +49,9 @@ export const useDeleteCinema = () => useAdminMutation(remove("/api/admin/cinemas
 export const useSaveRoom = () => useAdminMutation(save<RoomInput, Room>("/api/admin/rooms"));
 export const useDeleteRoom = () => useAdminMutation(remove("/api/admin/rooms"));
 export const useSaveShowtime = () => useAdminMutation(save<ShowtimeInput, Showtime>("/api/admin/showtimes"));
+export const useCreateShowtimes = () => useAdminMutation((input: ShowtimeBatchInput) =>
+  api<Showtime[]>("/api/admin/showtimes/batch", { method: "POST", body: input }),
+);
 export const useDeleteShowtime = () => useAdminMutation(remove("/api/admin/showtimes"));
 
 export const useToggleSeat = () =>

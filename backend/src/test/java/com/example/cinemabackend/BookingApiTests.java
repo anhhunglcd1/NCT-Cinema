@@ -57,6 +57,32 @@ class BookingApiTests {
         Map<String,String> p=new TreeMap<>(Map.of("vnp_TmnCode","TESTCODE","vnp_TxnRef",id,"vnp_Amount",amount,"vnp_ResponseCode","00","vnp_TransactionStatus","00","vnp_TransactionNo","12345678"));
         p.put("vnp_SecureHash",vnpay.sign(p)); return p;
     }
+
+    @Test void createsSeveralShowtimesOnOneDayAndRejectsOverlappingBatches() throws Exception {
+        var admin = login("admin@test.local", "AdminTest123!");
+        String existingId = fixture();
+        var catalog = body(mvc.perform(get("/api/admin/catalog").session(admin)).andExpect(status().isOk()).andReturn());
+        var existing = catalog.get("showtimes").valueStream()
+            .filter(showtime -> existingId.equals(showtime.get("id").asString())).findFirst().orElseThrow();
+        String cinemaId = existing.get("cinemaId").asString();
+        String roomId = existing.get("roomId").asString();
+        String date = existing.get("date").asString();
+        Map<String, Object> batch = new HashMap<>(Map.of(
+            "movieId", "dune-two", "cinemaId", cinemaId, "roomId", roomId, "date", date, "price", 85000
+        ));
+        String endpoint = "/api/admin/showtimes/batch";
+        batch.put("times", List.of("06:00", "12:30"));
+        write(post(endpoint), batch, admin).andExpect(status().isConflict());
+        batch.put("times", List.of("06:00", "07:00"));
+        write(post(endpoint), batch, admin).andExpect(status().isConflict());
+        mvc.perform(get("/api/showtimes").param("cinemaId", cinemaId).param("date", date))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+
+        batch.put("times", List.of("06:00", "09:00", "15:00", "18:00"));
+        write(post(endpoint), batch, admin).andExpect(status().isCreated()).andExpect(jsonPath("$.length()").value(4));
+        mvc.perform(get("/api/showtimes").param("cinemaId", cinemaId).param("date", date))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(5));
+    }
     ResultActions notifyGateway(Map<String,String> params) throws Exception {
         var request=get("/api/payments/vnpay/ipn");
         params.forEach(request::param);
