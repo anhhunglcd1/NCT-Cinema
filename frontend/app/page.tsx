@@ -2,9 +2,9 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { MovieGrid } from "@/components/MovieCard";
 import { BACKEND_DOWN_HINT, EmptyState, ErrorState, MovieGridSkeleton } from "@/components/states";
 import { FeaturedMovies } from "@/features/catalog/components/featured-movies";
+import { ExpandableMovieGrid } from "@/features/catalog/components/expandable-movie-grid";
 import { getCatalog, getFeaturedMovies, getMovies } from "@/features/catalog/server";
 import { tryBackend } from "@/lib/api/server";
 import { showtimeStart } from "@/lib/format";
@@ -58,31 +58,24 @@ async function MovieSection({ searchParams }: Pick<PageProps<"/">, "searchParams
   const active = MOVIE_TABS.find((tab) => tab.id === status) ?? MOVIE_TABS[0];
   return (
     <section id="danh-sach-phim" className="scroll-mt-24 space-y-5" aria-label={active.label}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <nav aria-label="Chọn danh mục phim" className="grid w-full max-w-2xl grid-cols-3 gap-1.5">
-          {MOVIE_TABS.map((tab) => (
-            <Link
-              key={tab.id}
-              href={`/?status=${tab.id}#danh-sach-phim`}
-              scroll={false}
-              aria-current={active.id === tab.id ? "page" : undefined}
-              className={cn(
-                "flex min-h-12 items-center justify-center rounded-md border px-2 py-2 text-center text-xs font-medium transition-colors sm:text-sm",
-                active.id === tab.id
-                  ? "border-foreground bg-foreground font-semibold text-background"
-                  : "border-transparent bg-secondary text-secondary-foreground hover:border-border",
-              )}
-            >
-              {tab.label}
-            </Link>
-          ))}
-        </nav>
-        {active.id !== "live" && (
-          <Link href={`/movies?status=${active.id}`} className="ml-auto flex shrink-0 items-center gap-1 text-sm font-medium hover:underline">
-            Xem tất cả <ArrowRight className="size-4" />
+      <nav aria-label="Chọn danh mục phim" className="mx-auto grid w-full max-w-2xl grid-cols-3 gap-1.5">
+        {MOVIE_TABS.map((tab) => (
+          <Link
+            key={tab.id}
+            href={`/?status=${tab.id}#danh-sach-phim`}
+            scroll={false}
+            aria-current={active.id === tab.id ? "page" : undefined}
+            className={cn(
+              "flex min-h-12 items-center justify-center rounded-md border px-2 py-2 text-center text-xs font-medium transition-colors sm:text-sm",
+              active.id === tab.id
+                ? "border-foreground bg-foreground font-semibold text-background"
+                : "border-transparent bg-secondary text-secondary-foreground hover:border-border",
+            )}
+          >
+            {tab.label}
           </Link>
-        )}
-      </div>
+        ))}
+      </nav>
       <Suspense key={active.id} fallback={<MovieGridSkeleton count={4} />}>
         {active.id === "live" ? <LiveMovies /> : <MovieList status={active.id} />}
       </Suspense>
@@ -94,7 +87,7 @@ async function MovieList({ status }: { status: MovieStatus }) {
   const result = await tryBackend(() => getMovies({ status }));
   if (!result.ok) return <ErrorState description={BACKEND_DOWN_HINT} />;
   if (result.data.length === 0) return <p className="text-sm text-muted-foreground">Chưa có phim.</p>;
-  return <MovieGrid movies={result.data.slice(0, 8)} priorityCount={4} />;
+  return <ExpandableMovieGrid movies={result.data} />;
 }
 
 async function LiveMovies() {
@@ -111,5 +104,5 @@ async function LiveMovies() {
   }
   const liveMovies = movies.filter((movie) => liveIds.has(movie.id));
   if (!liveMovies.length) return <EmptyState title="Hiện chưa có suất chiếu đang diễn ra" />;
-  return <MovieGrid movies={liveMovies} />;
+  return <ExpandableMovieGrid movies={liveMovies} />;
 }
