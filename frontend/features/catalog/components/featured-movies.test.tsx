@@ -9,7 +9,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const movies: Movie[] = ["Phim A", "Phim B"].map((title, index) => ({
+const movies: (Movie & { nextShowtime?: string })[] = ["Phim A", "Phim B"].map((title, index) => ({
   id: String(index),
   title,
   poster: "",
@@ -19,6 +19,7 @@ const movies: Movie[] = ["Phim A", "Phim B"].map((title, index) => ({
   rating: "P",
   synopsis: "",
   trailerUrl: "",
+  nextShowtime: index === 0 ? "2026-12-22T11:30:00Z" : undefined,
 }));
 
 test("changes films every five seconds and stops while paused", () => {
@@ -29,9 +30,11 @@ test("changes films every five seconds and stops while paused", () => {
 
   act(() => vi.advanceTimersByTime(4_999));
   expect(screen.getByText("Phim A", { selector: "a > span" })).toBeVisible();
+  expect(screen.getByText("18:30 22/12/2026", { selector: "time" })).toBeVisible();
 
   act(() => vi.advanceTimersByTime(1));
   expect(screen.getByText("Phim B", { selector: "a > span" })).toBeVisible();
+  expect(screen.getByText("Chưa có suất chiếu sắp tới")).toBeVisible();
 
   fireEvent.click(screen.getByRole("button", { name: "Tạm dừng chuyển phim" }));
   act(() => vi.advanceTimersByTime(5_000));

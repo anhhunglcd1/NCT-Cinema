@@ -1,10 +1,9 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { BACKEND_DOWN_HINT, EmptyState, ErrorState, MovieGridSkeleton } from "@/components/states";
 import { FeaturedMovies } from "@/features/catalog/components/featured-movies";
 import { ExpandableMovieGrid } from "@/features/catalog/components/expandable-movie-grid";
+import { Skeleton } from "@/components/ui/skeleton";
 import { getCatalog, getFeaturedMovies, getMovies } from "@/features/catalog/server";
 import { tryBackend } from "@/lib/api/server";
 import { showtimeStart } from "@/lib/format";
@@ -20,24 +19,10 @@ const MOVIE_TABS = [
 export default function HomePage({ searchParams }: PageProps<"/">) {
   return (
     <div className="cinema-container space-y-12 py-6 sm:space-y-16 sm:py-10">
-      <section className="overflow-hidden rounded-2xl border bg-muted lg:grid lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
-        <div className="flex flex-col justify-center px-5 py-9 sm:px-10 sm:py-12">
-          <h1 className="max-w-md text-3xl leading-tight font-semibold tracking-tight sm:text-4xl">
-            Lịch chiếu tại NCT Cinema
-          </h1>
-          <p className="mt-3 max-w-sm text-muted-foreground">Chọn phim, suất chiếu và ghế ngồi.</p>
-          <Button asChild size="lg" className="mt-6 self-start">
-            <Link href="/?status=nowPlaying#danh-sach-phim">
-              Xem phim đang chiếu <ArrowRight className="size-4" />
-            </Link>
-          </Button>
-        </div>
-        <div className="min-w-0 border-t bg-background px-5 py-5 sm:px-8 lg:flex lg:min-h-80 lg:flex-col lg:justify-center lg:border-t-0 lg:border-l lg:py-7">
-          <Suspense fallback={null}>
-            <FeaturedPosters />
-          </Suspense>
-        </div>
-      </section>
+      <h1 className="sr-only">Lịch chiếu tại NCT Cinema</h1>
+      <Suspense fallback={<Skeleton className="aspect-video max-h-[480px] w-full rounded-2xl" />}>
+        <FeaturedPosters />
+      </Suspense>
 
       <Suspense fallback={<MovieGridSkeleton count={4} />}>
         <MovieSection searchParams={searchParams} />
@@ -47,10 +32,26 @@ export default function HomePage({ searchParams }: PageProps<"/">) {
 }
 
 async function FeaturedPosters() {
-  const ranked = await tryBackend(getFeaturedMovies);
+  const [ranked, catalog] = await Promise.all([tryBackend(getFeaturedMovies), tryBackend(getCatalog)]);
   const result = ranked.ok && ranked.data.length ? ranked : await tryBackend(() => getMovies({ status: "nowPlaying" }));
   if (!result.ok || !result.data.length) return null;
-  return <FeaturedMovies movies={result.data.slice(0, 5)} />;
+  const featured = result.data.slice(0, 5);
+  const featuredIds = new Set(featured.map((movie) => movie.id));
+  const nextShowtimes = new Map<string, number>();
+  if (catalog.ok) {
+    for (const showtime of catalog.data.showtimes) {
+      if (!featuredIds.has(showtime.movieId)) continue;
+      const start = showtimeStart(showtime).getTime();
+      const previous = nextShowtimes.get(showtime.movieId);
+      if (start > catalog.at && (previous === undefined || start < previous)) {
+        nextShowtimes.set(showtime.movieId, start);
+      }
+    }
+  }
+  return <FeaturedMovies movies={featured.map((movie) => {
+    const start = nextShowtimes.get(movie.id);
+    return { ...movie, nextShowtime: start === undefined ? undefined : new Date(start).toISOString() };
+  })} />;
 }
 
 async function MovieSection({ searchParams }: Pick<PageProps<"/">, "searchParams">) {

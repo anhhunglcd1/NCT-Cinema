@@ -5,11 +5,23 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Movie } from "@/lib/api/types";
+import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Poster } from "./poster";
 
 const SLIDE_INTERVAL = 5_000;
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
+
+// Ảnh ngang TMDB mặc định cho các phim đã có trong danh mục NCT Cinema.
+const DEFAULT_BACKDROPS = new Map([
+  ["31da5d9b-5343-4e28-ac83-fa11e2035d46", "harry-potter-chamber-of-secrets"],
+  ["avatar-water", "avatar-water"],
+  ["dune-two", "dune-two"],
+  ["inception", "inception"],
+  ["interstellar", "interstellar"],
+  ["spirited-away", "spirited-away"],
+  ["your-name", "your-name"],
+]);
 
 function subscribeToMotion(onChange: () => void) {
   const media = window.matchMedia(REDUCED_MOTION);
@@ -17,7 +29,7 @@ function subscribeToMotion(onChange: () => void) {
   return () => media.removeEventListener("change", onChange);
 }
 
-export function FeaturedMovies({ movies }: { movies: Movie[] }) {
+export function FeaturedMovies({ movies }: { movies: (Movie & { nextShowtime?: string })[] }) {
   const [index, setIndex] = useState(0);
   const [play, setPlay] = useState<boolean>();
   const [hovered, setHovered] = useState(false);
@@ -41,6 +53,8 @@ export function FeaturedMovies({ movies }: { movies: Movie[] }) {
   const current = count > 0 ? index % count : 0;
   const movie = movies[current];
   if (!movie) return null;
+  const backdropFile = DEFAULT_BACKDROPS.get(movie.id);
+  const landscapePoster = movie.landscapePoster || (backdropFile ? `/backdrops/${backdropFile}.jpg` : null);
 
   return (
     <section
@@ -49,24 +63,29 @@ export function FeaturedMovies({ movies }: { movies: Movie[] }) {
       onPointerLeave={() => setHovered(false)}
       onFocus={() => setFocused(true)}
       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }}
-      className="min-w-0"
+      className="min-w-0 overflow-hidden rounded-2xl border bg-card"
     >
       <div aria-live={playing && !focused ? "off" : "polite"}>
         <Link href={`/movies/${encodeURIComponent(movie.id)}`} className="group block">
           <Poster
             key={movie.id}
-            src={movie.landscapePoster || movie.poster}
+            src={landscapePoster || movie.poster}
             title={movie.title}
             priority={current === 0}
-            sizes="(min-width: 1024px) 520px, 100vw"
-            className="aspect-video w-full bg-foreground/10"
-            imageClassName={movie.landscapePoster ? undefined : "object-contain"}
+            sizes="(min-width: 1280px) 1200px, 100vw"
+            className="aspect-video max-h-[480px] w-full rounded-none bg-foreground/10"
+            imageClassName={landscapePoster ? undefined : "object-contain"}
           />
-          <span className="mt-3 block font-semibold group-hover:underline">{movie.title}</span>
+          <span className="mx-4 mt-4 block text-lg font-semibold group-hover:underline sm:mx-6">{movie.title}</span>
         </Link>
+        <p className="mx-4 mt-1 mb-4 text-sm text-muted-foreground sm:mx-6">
+          {movie.nextShowtime ? (
+            <>Suất chiếu tiếp theo · <time dateTime={movie.nextShowtime}>{formatDateTime(movie.nextShowtime)}</time></>
+          ) : "Chưa có suất chiếu sắp tới"}
+        </p>
       </div>
       {count > 1 && (
-        <div className="mt-3 flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2 px-4 pb-4 sm:px-6">
           <div role="group" aria-label="Chọn phim nổi bật" className="flex items-center">
             {movies.map((item, position) => (
               <button
