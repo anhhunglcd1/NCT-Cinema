@@ -12,7 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ConfirmDelete } from "@/components/confirm-action";
 import { ErrorState, PageTitle } from "@/components/states";
 import { errorMessage } from "@/lib/api/http";
-import { formatDuration } from "@/lib/format";
+import { formatDateTime, formatDuration, showtimeStart } from "@/lib/format";
 import type { Movie } from "@/lib/api/types";
 import { useAdminCatalog, useDeleteMovie } from "../../admin-api";
 import { Poster } from "../poster";
@@ -23,12 +23,15 @@ const normalize = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d");
 
 type MovieDialog = { type: "movie"; movie?: Movie } | { type: "showtime"; movie: Movie };
+type MovieSchedule = { count: number; next?: number; last?: number };
 
 export function MoviesAdmin() {
   const catalog = useAdminCatalog();
   const deleteMovie = useDeleteMovie();
   const [dialog, setDialog] = useState<MovieDialog | null>(null);
   const [query, setQuery] = useState("");
+  const [date, setDate] = useState("");
+  const [now] = useState(() => Date.now());
 
   if (catalog.isPending) return <Skeleton className="h-96 rounded-xl" />;
   if (catalog.error) return <ErrorState description={errorMessage(catalog.error)} />;
@@ -36,18 +39,40 @@ export function MoviesAdmin() {
   const canSchedule = catalog.data.rooms.length > 0;
   const closeDialog = () => setDialog(null);
   const scheduleMovie = (movie: Movie) => setDialog({ type: "showtime", movie });
-  const showCount = new Map<string, number>();
-  for (const s of catalog.data.showtimes) showCount.set(s.movieId, (showCount.get(s.movieId) ?? 0) + 1);
-  const movies = catalog.data.movies.filter((m) => normalize(`${m.title} ${m.genres.join(" ")}`).includes(normalize(query.trim())));
+  const schedules = new Map<string, MovieSchedule>();
+  for (const showtime of catalog.data.showtimes) {
+    if (date && showtime.date !== date) continue;
+    const schedule = schedules.get(showtime.movieId) ?? { count: 0 };
+    const start = showtimeStart(showtime).getTime();
+    schedule.count += 1;
+    if (date || start > now) {
+      schedule.next = Math.min(schedule.next ?? Infinity, start);
+    } else {
+      schedule.last = Math.max(schedule.last ?? -Infinity, start);
+    }
+    schedules.set(showtime.movieId, schedule);
+  }
+  const search = normalize(query.trim());
+  const movies = catalog.data.movies
+    .filter((movie) => (!date || schedules.has(movie.id)) && normalize(`${movie.title} ${movie.genres.join(" ")}`).includes(search))
+    .map((movie) => ({ movie, schedule: schedules.get(movie.id) }))
+    .sort((a, b) =>
+      (a.schedule?.next ?? Infinity) - (b.schedule?.next ?? Infinity)
+      || (b.schedule?.last ?? -Infinity) - (a.schedule?.last ?? -Infinity)
+      || a.movie.title.localeCompare(b.movie.title, "vi"),
+    );
 
   return (
     <div>
-      <PageTitle title="Phim" description={`${catalog.data.movies.length} phim trong danh mục.`}>
-        <div className="flex gap-2">
+      <PageTitle title="Phim" description={date ? `${movies.length} phim có suất trong ngày đã chọn.` : `${catalog.data.movies.length} phim trong danh mục.`}>
+        <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm phim…" className="w-48 pl-8" aria-label="Tìm phim" />
           </div>
+          <label htmlFor="movie-showtime-date" className="text-sm font-medium">Ngày chiếu</label>
+          <Input id="movie-showtime-date" type="date" value={date} onChange={(event) => setDate(event.target.value)} className="w-36" />
+          {date && <Button variant="ghost" onClick={() => setDate("")}>Xóa lọc</Button>}
           <Button onClick={() => setDialog({ type: "movie" })}>
             <Plus /> Thêm phim
           </Button>
@@ -63,64 +88,77 @@ export function MoviesAdmin() {
               <TableHead>Trạng thái</TableHead>
               <TableHead className="hidden md:table-cell">Thời lượng</TableHead>
               <TableHead className="hidden lg:table-cell">Thể loại</TableHead>
+              <TableHead>{date ? "Suất đầu ngày" : "Lịch chiếu gần nhất"}</TableHead>
               <TableHead className="text-right">Suất</TableHead>
               <TableHead className="w-32" />
             </TableRow>
           </TableHeader>
           <TableBody>
-            {movies.map((movie) => (
-              <TableRow key={movie.id}>
-                <TableCell>
-                  <Poster src={movie.poster} title={movie.title} className="w-10" sizes="40px" />
-                </TableCell>
-                <TableCell>
-                  <div className="font-medium">{movie.title}</div>
-                  <div className="text-xs text-muted-foreground">
-                    {movie.rating}
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <Badge variant={movie.status === "nowPlaying" ? "default" : "secondary"}>
-                    {movie.status === "nowPlaying" ? "Đang chiếu" : "Sắp chiếu"}
-                  </Badge>
-                </TableCell>
-                <TableCell className="hidden md:table-cell">{formatDuration(movie.duration)}</TableCell>
-                <TableCell className="hidden max-w-56 truncate lg:table-cell">{movie.genres.join(", ")}</TableCell>
-                <TableCell className="text-right tabular-nums">{showCount.get(movie.id) ?? 0}</TableCell>
-                <TableCell>
-                  <div className="flex justify-end gap-1">
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={`Thêm suất chiếu cho ${movie.title}`}
-                      title={canSchedule ? "Thêm suất chiếu" : "Cần tạo phòng chiếu trước"}
-                      disabled={!canSchedule}
-                      onClick={() => scheduleMovie(movie)}
-                    >
-                      <CalendarPlus />
-                    </Button>
-                    <Button variant="ghost" size="icon-sm" aria-label={`Sửa ${movie.title}`} onClick={() => setDialog({ type: "movie", movie })}>
-                      <Pencil />
-                    </Button>
-                    <ConfirmDelete
-                      title={`Xóa phim "${movie.title}"?`}
-                      description="Các suất chiếu chưa có vé của phim cũng sẽ bị xóa. Phim đã có vé sẽ không xóa được."
-                      disabled={deleteMovie.isPending}
-                      onConfirm={() =>
-                        deleteMovie.mutate(movie.id, {
-                          onSuccess: () => toast.success("Đã xóa phim."),
-                          onError: (e) => toast.error(errorMessage(e)),
-                        })
-                      }
-                    />
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
+            {movies.map(({ movie, schedule }) => {
+              const start = schedule?.next ?? schedule?.last;
+              const showtime = start === undefined ? null : new Date(start).toISOString();
+              return (
+                <TableRow key={movie.id}>
+                  <TableCell>
+                    <Poster src={movie.poster} title={movie.title} className="w-10" sizes="40px" />
+                  </TableCell>
+                  <TableCell>
+                    <div className="font-medium">{movie.title}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {movie.rating}
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant={movie.status === "nowPlaying" ? "default" : "secondary"}>
+                      {movie.status === "nowPlaying" ? "Đang chiếu" : "Sắp chiếu"}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="hidden md:table-cell">{formatDuration(movie.duration)}</TableCell>
+                  <TableCell className="hidden max-w-56 truncate lg:table-cell">{movie.genres.join(", ")}</TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    {showtime ? (
+                      <>
+                        <time dateTime={showtime}>{formatDateTime(showtime)}</time>
+                        {schedule?.next === undefined && <div className="text-xs text-muted-foreground">Đã chiếu</div>}
+                      </>
+                    ) : <span className="text-muted-foreground">Chưa có lịch</span>}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">{schedule?.count ?? 0}</TableCell>
+                  <TableCell>
+                    <div className="flex justify-end gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Thêm suất chiếu cho ${movie.title}`}
+                        title={canSchedule ? "Thêm suất chiếu" : "Cần tạo phòng chiếu trước"}
+                        disabled={!canSchedule}
+                        onClick={() => scheduleMovie(movie)}
+                      >
+                        <CalendarPlus />
+                      </Button>
+                      <Button variant="ghost" size="icon-sm" aria-label={`Sửa ${movie.title}`} onClick={() => setDialog({ type: "movie", movie })}>
+                        <Pencil />
+                      </Button>
+                      <ConfirmDelete
+                        title={`Xóa phim "${movie.title}"?`}
+                        description="Các suất chiếu chưa có vé của phim cũng sẽ bị xóa. Phim đã có vé sẽ không xóa được."
+                        disabled={deleteMovie.isPending}
+                        onConfirm={() =>
+                          deleteMovie.mutate(movie.id, {
+                            onSuccess: () => toast.success("Đã xóa phim."),
+                            onError: (e) => toast.error(errorMessage(e)),
+                          })
+                        }
+                      />
+                    </div>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
             {movies.length === 0 && (
               <TableRow>
-                <TableCell colSpan={7} className="py-8 text-center text-muted-foreground">
-                  Không có phim phù hợp.
+                <TableCell colSpan={8} className="py-8 text-center text-muted-foreground">
+                  {date && !search ? "Không có phim chiếu trong ngày này." : "Không có phim phù hợp."}
                 </TableCell>
               </TableRow>
             )}
