@@ -52,7 +52,11 @@ function splitGenres(value: string) {
     .filter(Boolean);
 }
 
-export function MovieForm({ movie, onDone }: { movie?: Movie; onDone: () => void }) {
+export function MovieForm({ movie, onDone, onSchedule }: {
+  movie?: Movie;
+  onDone: () => void;
+  onSchedule?: (savedMovie: Movie) => void;
+}) {
   const saveMovie = useSaveMovie();
   const [posterImage, setPosterImage] = useState<string>();
   const [posterError, setPosterError] = useState<string>();
@@ -93,17 +97,17 @@ export function MovieForm({ movie, onDone }: { movie?: Movie; onDone: () => void
     reader.readAsDataURL(file);
   }
 
-  const onSubmit = form.handleSubmit((values) =>
+  const submit = (values: Values, afterSave: (savedMovie: Movie) => void) =>
     saveMovie.mutate(
       { id: movie?.id, input: { ...values, posterImage, landscapePosterImage: landscapeImage, genres: splitGenres(values.genres) } },
       {
-        onSuccess: () => {
+        onSuccess: (savedMovie) => {
           toast.success(movie ? "Đã cập nhật phim." : "Đã thêm phim.");
-          onDone();
+          afterSave(savedMovie);
         },
       },
-    ),
-  );
+    );
+  const onSubmit = form.handleSubmit((values) => submit(values, onDone));
 
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-4">
@@ -259,6 +263,16 @@ export function MovieForm({ movie, onDone }: { movie?: Movie; onDone: () => void
             Hủy
           </Button>
         </DialogClose>
+        {onSchedule && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={saveMovie.isPending || readingPoster}
+            onClick={form.handleSubmit((values) => submit(values, onSchedule))}
+          >
+            Lưu và thêm suất chiếu
+          </Button>
+        )}
         <Button type="submit" disabled={saveMovie.isPending || readingPoster}>
           {saveMovie.isPending && <Spinner />} {movie ? "Lưu thay đổi" : "Thêm phim"}
         </Button>

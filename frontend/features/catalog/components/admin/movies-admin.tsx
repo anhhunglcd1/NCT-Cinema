@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Pencil, Plus, Search } from "lucide-react";
+import { CalendarPlus, Pencil, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,19 +17,25 @@ import type { Movie } from "@/lib/api/types";
 import { useAdminCatalog, useDeleteMovie } from "../../admin-api";
 import { Poster } from "../poster";
 import { MovieForm } from "./movie-form";
+import { ShowtimeForm } from "./showtime-form";
 
 const normalize = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d");
 
+type MovieDialog = { type: "movie"; movie?: Movie } | { type: "showtime"; movie: Movie };
+
 export function MoviesAdmin() {
   const catalog = useAdminCatalog();
   const deleteMovie = useDeleteMovie();
-  const [editing, setEditing] = useState<Movie | "new" | null>(null);
+  const [dialog, setDialog] = useState<MovieDialog | null>(null);
   const [query, setQuery] = useState("");
 
   if (catalog.isPending) return <Skeleton className="h-96 rounded-xl" />;
   if (catalog.error) return <ErrorState description={errorMessage(catalog.error)} />;
 
+  const canSchedule = catalog.data.rooms.length > 0;
+  const closeDialog = () => setDialog(null);
+  const scheduleMovie = (movie: Movie) => setDialog({ type: "showtime", movie });
   const showCount = new Map<string, number>();
   for (const s of catalog.data.showtimes) showCount.set(s.movieId, (showCount.get(s.movieId) ?? 0) + 1);
   const movies = catalog.data.movies.filter((m) => normalize(`${m.title} ${m.genres.join(" ")}`).includes(normalize(query.trim())));
@@ -42,7 +48,7 @@ export function MoviesAdmin() {
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm phim…" className="w-48 pl-8" aria-label="Tìm phim" />
           </div>
-          <Button onClick={() => setEditing("new")}>
+          <Button onClick={() => setDialog({ type: "movie" })}>
             <Plus /> Thêm phim
           </Button>
         </div>
@@ -58,7 +64,7 @@ export function MoviesAdmin() {
               <TableHead className="hidden md:table-cell">Thời lượng</TableHead>
               <TableHead className="hidden lg:table-cell">Thể loại</TableHead>
               <TableHead className="text-right">Suất</TableHead>
-              <TableHead className="w-24" />
+              <TableHead className="w-32" />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -83,7 +89,17 @@ export function MoviesAdmin() {
                 <TableCell className="text-right tabular-nums">{showCount.get(movie.id) ?? 0}</TableCell>
                 <TableCell>
                   <div className="flex justify-end gap-1">
-                    <Button variant="ghost" size="icon-sm" aria-label={`Sửa ${movie.title}`} onClick={() => setEditing(movie)}>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`Thêm suất chiếu cho ${movie.title}`}
+                      title={canSchedule ? "Thêm suất chiếu" : "Cần tạo phòng chiếu trước"}
+                      disabled={!canSchedule}
+                      onClick={() => scheduleMovie(movie)}
+                    >
+                      <CalendarPlus />
+                    </Button>
+                    <Button variant="ghost" size="icon-sm" aria-label={`Sửa ${movie.title}`} onClick={() => setDialog({ type: "movie", movie })}>
                       <Pencil />
                     </Button>
                     <ConfirmDelete
@@ -112,14 +128,19 @@ export function MoviesAdmin() {
         </Table>
       </div>
 
-      <Dialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
+      <Dialog open={dialog !== null} onOpenChange={(open) => { if (!open) closeDialog(); }}>
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>{editing === "new" ? "Thêm phim" : "Sửa phim"}</DialogTitle>
-            <DialogDescription>Thời lượng dùng để kiểm tra trùng lịch trong cùng phòng chiếu.</DialogDescription>
+            <DialogTitle>{dialog?.type === "showtime" ? "Thêm suất chiếu" : dialog?.movie ? "Sửa phim" : "Thêm phim"}</DialogTitle>
+            <DialogDescription>
+              {dialog?.type === "showtime" ? "Ngày và giờ chiếu theo giờ Việt Nam." : "Thời lượng dùng để kiểm tra trùng lịch trong cùng phòng chiếu."}
+            </DialogDescription>
           </DialogHeader>
-          {editing !== null && (
-            <MovieForm key={editing === "new" ? "new" : editing.id} movie={editing === "new" ? undefined : editing} onDone={() => setEditing(null)} />
+          {dialog?.type === "movie" && (
+            <MovieForm key={dialog.movie?.id ?? "new"} movie={dialog.movie} onDone={closeDialog} onSchedule={canSchedule ? scheduleMovie : undefined} />
+          )}
+          {dialog?.type === "showtime" && (
+            <ShowtimeForm key={dialog.movie.id} movie={dialog.movie} catalog={catalog.data} onDone={closeDialog} />
           )}
         </DialogContent>
       </Dialog>

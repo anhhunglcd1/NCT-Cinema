@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Spinner } from "@/components/ui/spinner";
 import { errorMessage } from "@/lib/api/http";
 import { addDays, isUpcoming, todayInVietnam } from "@/lib/format";
-import type { Catalog, Showtime } from "@/lib/api/types";
+import type { Catalog, Movie, Showtime } from "@/lib/api/types";
 import { useSaveShowtime } from "../../admin-api";
 
 const schema = z
@@ -30,10 +30,12 @@ type Values = z.infer<typeof schema>;
 
 export function ShowtimeForm({
   showtime,
+  movie,
   catalog,
   onDone,
 }: {
   showtime?: Showtime;
+  movie?: Pick<Movie, "id" | "title">;
   catalog: Catalog;
   onDone: () => void;
 }) {
@@ -42,11 +44,11 @@ export function ShowtimeForm({
   const form = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
-      movieId: showtime?.movieId ?? catalog.movies[0]?.id ?? "",
+      movieId: showtime?.movieId ?? movie?.id ?? catalog.movies[0]?.id ?? "",
       cinemaId: showtime?.cinemaId ?? firstRoom?.cinemaId ?? "",
       roomId: showtime?.roomId ?? firstRoom?.id ?? "",
       date: showtime?.date ?? addDays(todayInVietnam(), 1),
-      time: showtime?.time ?? "19:00",
+      time: showtime?.time.slice(0, 5) ?? "19:00",
       price: showtime?.price ?? 85_000,
     },
   });
@@ -75,25 +77,29 @@ export function ShowtimeForm({
           </Alert>
         )}
         <Field data-invalid={!!errors.movieId}>
-          <FieldLabel>Phim</FieldLabel>
-          <Controller
-            control={form.control}
-            name="movieId"
-            render={({ field }) => (
-              <Select value={field.value} onValueChange={field.onChange}>
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="Chọn phim" />
-                </SelectTrigger>
-                <SelectContent>
-                  {catalog.movies.map((m) => (
-                    <SelectItem key={m.id} value={m.id}>
-                      {m.title} ({m.duration}′)
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-          />
+          <FieldLabel htmlFor="st-movie">Phim</FieldLabel>
+          {movie ? (
+            <Input id="st-movie" value={movie.title} readOnly />
+          ) : (
+            <Controller
+              control={form.control}
+              name="movieId"
+              render={({ field }) => (
+                <Select value={field.value} onValueChange={field.onChange}>
+                  <SelectTrigger id="st-movie" className="w-full">
+                    <SelectValue placeholder="Chọn phim" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {catalog.movies.map((m) => (
+                      <SelectItem key={m.id} value={m.id}>
+                        {m.title} ({m.duration}′)
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
+          )}
           <FieldError errors={[errors.movieId]} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -151,12 +157,12 @@ export function ShowtimeForm({
         {showtime && <FieldDescription>Muốn đổi phòng, hãy tạo suất mới.</FieldDescription>}
         <div className="grid gap-4 sm:grid-cols-3">
           <Field data-invalid={!!errors.date}>
-            <FieldLabel htmlFor="st-date">Ngày</FieldLabel>
-            <Input id="st-date" type="date" {...form.register("date")} />
+            <FieldLabel htmlFor="st-date">Ngày chiếu</FieldLabel>
+            <Input id="st-date" type="date" min={todayInVietnam()} {...form.register("date")} />
             <FieldError errors={[errors.date]} />
           </Field>
           <Field data-invalid={!!errors.time}>
-            <FieldLabel htmlFor="st-time">Giờ (giờ VN)</FieldLabel>
+            <FieldLabel htmlFor="st-time">Giờ chiếu</FieldLabel>
             <Input id="st-time" type="time" step={60} {...form.register("time")} />
             <FieldError errors={[errors.time]} />
           </Field>
