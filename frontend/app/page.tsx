@@ -73,7 +73,14 @@ async function MovieList({ status }: { status: MovieStatus }) {
   const [result, catalog] = await Promise.all([tryBackend(() => getMovies({ status })), tryBackend(getCatalog)]);
   if (!result.ok) return <ErrorState description={BACKEND_DOWN_HINT} />;
   if (result.data.length === 0) return <p className="text-sm text-muted-foreground">Chưa có phim.</p>;
-  return <ExpandableMovieGrid movies={catalog.ok ? withNextShowtimes(result.data, catalog.data.showtimes, catalog.at) : result.data} />;
+  if (!catalog.ok) return <ExpandableMovieGrid movies={result.data} />;
+  const movies = withNextShowtimes(result.data, catalog.data.showtimes, catalog.at).sort((a, b) => {
+    if (a.nextShowtime === b.nextShowtime) return 0;
+    if (!a.nextShowtime) return 1;
+    if (!b.nextShowtime) return -1;
+    return a.nextShowtime.localeCompare(b.nextShowtime);
+  });
+  return <ExpandableMovieGrid movies={movies} />;
 }
 
 async function LiveMovies() {
