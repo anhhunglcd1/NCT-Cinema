@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { Eye, EyeOff } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -39,6 +40,28 @@ const registerSchema = z
 
 type LoginValues = z.infer<typeof loginSchema>;
 type RegisterValues = z.infer<typeof registerSchema>;
+
+function PasswordInput({ id, ...props }: Pick<ComponentProps<typeof Input>, "autoComplete" | "name" | "onBlur" | "onChange" | "ref"> & { id: string }) {
+  const [visible, setVisible] = useState(false);
+  const Icon = visible ? EyeOff : Eye;
+
+  return (
+    <div className="relative">
+      <Input {...props} id={id} type={visible ? "text" : "password"} className="h-11 pr-12 [&::-ms-reveal]:hidden" />
+      <Button
+        type="button"
+        size="icon"
+        variant="ghost"
+        className="absolute inset-y-0 right-0 size-11 text-muted-foreground"
+        aria-controls={id}
+        aria-label={visible ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+        onClick={() => setVisible((current) => !current)}
+      >
+        <Icon aria-hidden="true" />
+      </Button>
+    </div>
+  );
+}
 
 /** Chỉ cho phép quay lại đường dẫn nội bộ để tránh open redirect. */
 export function safeNext(value: string | null): string {
@@ -107,7 +130,7 @@ function LoginForm({ next, defaultEmail = "" }: { next: string; defaultEmail?: s
         </Field>
         <Field data-invalid={!!form.formState.errors.password}>
           <FieldLabel htmlFor="login-password">Mật khẩu</FieldLabel>
-          <Input id="login-password" type="password" autoComplete="current-password" {...form.register("password")} />
+          <PasswordInput id="login-password" autoComplete="current-password" {...form.register("password")} />
           <FieldError errors={[form.formState.errors.password]} />
         </Field>
         <Button type="submit" disabled={login.isPending}>
@@ -169,12 +192,12 @@ function RegisterForm({ onRegistered, next }: { onRegistered: () => void; next: 
         </Field>
         <Field data-invalid={!!form.formState.errors.password}>
           <FieldLabel htmlFor="reg-password">Mật khẩu</FieldLabel>
-          <Input id="reg-password" type="password" autoComplete="new-password" {...form.register("password")} />
+          <PasswordInput id="reg-password" autoComplete="new-password" {...form.register("password")} />
           <FieldError errors={[form.formState.errors.password]} />
         </Field>
         <Field data-invalid={!!form.formState.errors.confirm}>
           <FieldLabel htmlFor="reg-confirm">Nhập lại mật khẩu</FieldLabel>
-          <Input id="reg-confirm" type="password" autoComplete="new-password" {...form.register("confirm")} />
+          <PasswordInput id="reg-confirm" autoComplete="new-password" {...form.register("confirm")} />
           <FieldError errors={[form.formState.errors.confirm]} />
         </Field>
         <Button type="submit" disabled={pending}>
