@@ -4,15 +4,15 @@ import { ArrowRight, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MovieGrid } from "@/components/MovieCard";
 import { BACKEND_DOWN_HINT, ErrorState, MovieGridSkeleton } from "@/components/states";
-import { Poster } from "@/features/catalog/components/poster";
-import { getMovies } from "@/features/catalog/server";
+import { FeaturedMovies } from "@/features/catalog/components/featured-movies";
+import { getFeaturedMovies, getMovies } from "@/features/catalog/server";
 import { tryBackend } from "@/lib/api/server";
 import type { MovieStatus } from "@/lib/api/types";
 
 export default function HomePage() {
   return (
     <div className="cinema-container space-y-12 py-6 sm:space-y-16 sm:py-10">
-      <section className="overflow-hidden rounded-2xl border bg-muted lg:grid lg:grid-cols-[1.15fr_1fr]">
+      <section className="overflow-hidden rounded-2xl border bg-muted lg:grid lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
         <div className="flex flex-col justify-center px-5 py-9 sm:px-10 sm:py-12">
           <h1 className="max-w-md text-3xl leading-tight font-semibold tracking-tight sm:text-4xl">
             Tìm phim cho buổi chiếu tiếp theo
@@ -31,7 +31,7 @@ export default function HomePage() {
             </Link>
           </div>
         </div>
-        <div className="hidden min-h-80 flex-col justify-center border-l bg-background px-8 py-7 lg:flex">
+        <div className="min-w-0 border-t bg-background px-5 py-5 sm:px-8 lg:flex lg:min-h-80 lg:flex-col lg:justify-center lg:border-t-0 lg:border-l lg:py-7">
           <Suspense fallback={null}>
             <FeaturedPosters />
           </Suspense>
@@ -45,18 +45,10 @@ export default function HomePage() {
 }
 
 async function FeaturedPosters() {
-  const result = await tryBackend(() => getMovies({ status: "nowPlaying" }));
-  if (!result.ok || result.data.length === 0) return null;
-  return (
-    <div className="flex items-center justify-center gap-4">
-      {result.data.slice(0, 2).map((movie) => (
-        <Link key={movie.id} href={`/movies/${movie.id}`} className="group w-full max-w-44 min-w-0">
-          <Poster src={movie.poster} title={movie.title} priority sizes="176px" className="w-full" />
-          <span className="mt-2 block truncate text-sm font-medium group-hover:underline">{movie.title}</span>
-        </Link>
-      ))}
-    </div>
-  );
+  const ranked = await tryBackend(getFeaturedMovies);
+  const result = ranked.ok && ranked.data.length ? ranked : await tryBackend(() => getMovies({ status: "nowPlaying" }));
+  if (!result.ok || !result.data.length) return null;
+  return <FeaturedMovies movies={result.data.slice(0, 5)} />;
 }
 
 function MovieSection({ title, status, priority }: { title: string; status: MovieStatus; priority?: boolean }) {

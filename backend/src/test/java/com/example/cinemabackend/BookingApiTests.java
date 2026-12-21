@@ -158,6 +158,8 @@ class BookingApiTests {
         long paid=paidReport.get("total").asLong();
         assertEquals(beforeMovieSeats+2,paidReport.get("byMovieCount").get("dune-two").asLong());
         assertEquals(170000,paid-before);
+        mvc.perform(get("/api/movies/featured")).andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].id").value("dune-two"));
         write(post("/api/tickets/"+id+"/cancel"),Map.of(),owner).andExpect(status().isOk()).andExpect(jsonPath("$.paymentStatus").value("refunded"));
         long after=body(mvc.perform(get("/api/admin/revenue").session(admin)).andReturn()).get("total").asLong(); assertEquals(before,after);
     }

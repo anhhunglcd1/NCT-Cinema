@@ -10,12 +10,14 @@ export function Poster({
   src,
   title,
   className,
+  imageClassName,
   priority,
   sizes = "(min-width: 1024px) 240px, (min-width: 640px) 33vw, 50vw",
 }: {
   src: string;
   title: string;
   className?: string;
+  imageClassName?: string;
   priority?: boolean;
   sizes?: string;
 }) {
@@ -32,7 +34,7 @@ export function Poster({
           sizes={sizes}
           priority={priority}
           unoptimized
-          className="object-cover"
+          className={cn("object-cover", imageClassName)}
           onError={() => setFailed(true)}
         />
       ) : (

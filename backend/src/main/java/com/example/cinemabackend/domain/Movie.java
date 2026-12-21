@@ -6,6 +6,7 @@ import jakarta.persistence.*;
 public class Movie extends BaseEntity {
     @Column(nullable = false, length = 150) public String title;
     @Column(length = 800) public String poster = "";
+    @Column(length = 800) public String landscapePoster;
     @Column(nullable = false, length = 20) public String status;
     @ElementCollection(fetch = FetchType.EAGER) @CollectionTable(name = "nct_movie_genres")
     @Column(length = 80) public java.util.List<String> genres = new java.util.ArrayList<>();

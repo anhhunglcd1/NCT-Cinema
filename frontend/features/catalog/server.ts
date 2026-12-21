@@ -17,6 +17,10 @@ export async function getMovies(params: { query?: string; status?: MovieStatus }
   return (await serverGet<Movie[]>(`/api/movies${qs ? `?${qs}` : ""}`)) ?? [];
 }
 
+export async function getFeaturedMovies(): Promise<Movie[]> {
+  return (await serverGet<Movie[]>("/api/movies/featured")) ?? [];
+}
+
 /** Bọc bằng React cache: trang và generateMetadata cùng gọi nhưng chỉ tốn 1 request mỗi lượt render. */
 export const getMovie = cache(async (id: string): Promise<Movie | null> => {
   return serverGet<Movie>(`/api/movies/${encodeURIComponent(id)}`);

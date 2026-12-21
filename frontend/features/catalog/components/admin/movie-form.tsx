@@ -56,6 +56,8 @@ export function MovieForm({ movie, onDone }: { movie?: Movie; onDone: () => void
   const saveMovie = useSaveMovie();
   const [posterImage, setPosterImage] = useState<string>();
   const [posterError, setPosterError] = useState<string>();
+  const [landscapeImage, setLandscapeImage] = useState<string>();
+  const [landscapeError, setLandscapeError] = useState<string>();
   const [readingPoster, setReadingPoster] = useState(false);
   const form = useForm<Values>({
     resolver: zodResolver(schema),
@@ -73,16 +75,19 @@ export function MovieForm({ movie, onDone }: { movie?: Movie; onDone: () => void
   const errors = form.formState.errors;
   const posterUrl = useWatch({ control: form.control, name: "poster" }).trim();
   const posterPreview = posterImage || (/^(https?:\/\/|\/(?!\/))/.test(posterUrl) ? posterUrl : "");
+  const landscapePreview = landscapeImage ?? movie?.landscapePoster;
 
-  function choosePoster(file: File) {
-    setPosterError(undefined);
+  function choosePoster(file: File, landscape = false) {
+    const setError = landscape ? setLandscapeError : setPosterError;
+    const setImage = landscape ? setLandscapeImage : setPosterImage;
+    setError(undefined);
     if (!["image/jpeg", "image/png"].includes(file.type) || file.size === 0 || file.size > 1_048_576) {
-      setPosterError("Chọn ảnh JPG hoặc PNG dung lượng tối đa 1 MB.");
+      setError("Chọn ảnh JPG hoặc PNG dung lượng tối đa 1 MB.");
       return;
     }
     const reader = new FileReader();
-    reader.onload = () => setPosterImage(String(reader.result));
-    reader.onerror = () => setPosterError("Không đọc được ảnh. Vui lòng chọn lại.");
+    reader.onload = () => setImage(String(reader.result));
+    reader.onerror = () => setError("Không đọc được ảnh. Vui lòng chọn lại.");
     reader.onloadend = () => setReadingPoster(false);
     setReadingPoster(true);
     reader.readAsDataURL(file);
@@ -90,7 +95,7 @@ export function MovieForm({ movie, onDone }: { movie?: Movie; onDone: () => void
 
   const onSubmit = form.handleSubmit((values) =>
     saveMovie.mutate(
-      { id: movie?.id, input: { ...values, posterImage, genres: splitGenres(values.genres) } },
+      { id: movie?.id, input: { ...values, posterImage, landscapePosterImage: landscapeImage, genres: splitGenres(values.genres) } },
       {
         onSuccess: () => {
           toast.success(movie ? "Đã cập nhật phim." : "Đã thêm phim.");
@@ -166,7 +171,7 @@ export function MovieForm({ movie, onDone }: { movie?: Movie; onDone: () => void
           <FieldError errors={[errors.genres]} />
         </Field>
         <Field data-invalid={!!posterError || !!errors.poster}>
-          <FieldLabel htmlFor="movie-poster">Poster</FieldLabel>
+          <FieldLabel htmlFor="movie-poster">Poster dọc</FieldLabel>
           <Input
             id="movie-poster"
             type="file"
@@ -201,6 +206,41 @@ export function MovieForm({ movie, onDone }: { movie?: Movie; onDone: () => void
             />
             <FieldError errors={[errors.poster]} />
           </details>
+        </Field>
+        <Field data-invalid={!!landscapeError}>
+          <FieldLabel htmlFor="movie-landscape">Poster ngang cho trang chủ</FieldLabel>
+          <Input
+            id="movie-landscape"
+            type="file"
+            accept="image/jpeg,image/png"
+            disabled={readingPoster || saveMovie.isPending}
+            aria-describedby="movie-landscape-hint"
+            aria-invalid={!!landscapeError}
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = "";
+              if (file) choosePoster(file, true);
+            }}
+          />
+          <FieldDescription id="movie-landscape-hint">JPG hoặc PNG, tối đa 1 MB. Khuyến nghị tỉ lệ 16:9.</FieldDescription>
+          {landscapeError && <FieldError>{landscapeError}</FieldError>}
+          {landscapePreview && (
+            <Poster key={landscapePreview} src={landscapePreview} title={movie?.title ?? "đang thêm"} className="aspect-video w-full max-w-64" sizes="256px" />
+          )}
+          {landscapeImage !== undefined || landscapePreview ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="self-start"
+              disabled={readingPoster || saveMovie.isPending}
+              onClick={() => {
+                setLandscapeError(undefined);
+                setLandscapeImage(landscapeImage === undefined ? "" : undefined);
+              }}
+            >
+              {landscapeImage === "" ? "Khôi phục poster ngang" : landscapeImage ? "Bỏ ảnh vừa chọn" : "Xóa poster ngang"}
+            </Button>
+          ) : null}
         </Field>
         <Field data-invalid={!!errors.trailerUrl}>
           <FieldLabel htmlFor="movie-trailer">Trailer (link nhúng YouTube)</FieldLabel>

@@ -19,6 +19,33 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class CinemaApiTests {
     @Autowired MockMvc mvc;
 
+    @Test void landscapePosterAppearsInFeaturedMoviesAndCanBeRemoved() throws Exception {
+        var image = new java.awt.image.BufferedImage(16, 9, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        var bytes = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(image, "png", bytes);
+        String imageData = "data:image/png;base64," + Base64.getEncoder().encodeToString(bytes.toByteArray());
+        String body = """
+            {"title":"Banner test","poster":"","status":"nowPlaying","genres":[],"duration":90,
+             "rating":"P","synopsis":"Test","landscapePosterImage":"%s"}
+            """;
+        var parser = new tools.jackson.databind.ObjectMapper();
+        String result = mvc.perform(post("/api/admin/movies").with(user("admin").roles("ADMIN"))
+                .with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body.formatted(imageData)))
+            .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String id = parser.readTree(result).get("id").asString();
+        String path = "/api/movies/" + id + "/poster-landscape";
+        mvc.perform(get(path)).andExpect(status().isOk()).andExpect(content().bytes(bytes.toByteArray()));
+        var featured = mvc.perform(get("/api/movies/featured"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        var movies = parser.readTree(featured);
+        org.junit.jupiter.api.Assertions.assertTrue(movies.size() <= 5);
+        org.junit.jupiter.api.Assertions.assertTrue(movies.toString().contains(path));
+        mvc.perform(put("/api/admin/movies/" + id).with(user("admin").roles("ADMIN"))
+                .with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body.formatted("")))
+            .andExpect(status().isOk());
+        mvc.perform(get(path)).andExpect(status().isNotFound());
+    }
+
     @Test void uploadedPosterIsPublicAndRemovedWithMovie() throws Exception {
         String image = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=";
         String body = """

@@ -7,8 +7,8 @@ public final class Views {
     public record UserView(String id, String name, String email, String role) {
         public UserView(UserAccount u) { this(u.id, u.name, u.email, u.role); }
     }
-    public record MovieView(String id, String title, String poster, String status, List<String> genres, int duration, String rating, String synopsis, String trailerUrl) {
-        public MovieView(Movie m) { this(m.id,m.title,m.poster,m.status,List.copyOf(m.genres),m.duration,m.rating,m.synopsis,m.trailerUrl); }
+    public record MovieView(String id, String title, String poster, String status, List<String> genres, int duration, String rating, String synopsis, String trailerUrl, String landscapePoster) {
+        public MovieView(Movie m) { this(m.id,m.title,m.poster,m.status,List.copyOf(m.genres),m.duration,m.rating,m.synopsis,m.trailerUrl,m.landscapePoster); }
     }
     public record CinemaView(String id, String name, String address) { public CinemaView(Cinema c) { this(c.id,c.name,c.address); } }
     public record RoomView(String id, String cinemaId, String name, int rows, int seatsPerRow, List<String> blockedSeats) {}

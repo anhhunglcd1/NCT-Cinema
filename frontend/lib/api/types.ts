@@ -17,6 +17,7 @@ export interface Movie {
   id: string;
   title: string;
   poster: string;
+  landscapePoster?: string | null;
   status: MovieStatus;
   genres: string[];
   duration: number;
@@ -148,6 +149,7 @@ export interface MovieInput {
   title: string;
   poster: string;
   posterImage?: string;
+  landscapePosterImage?: string;
   status: MovieStatus;
   genres: string[];
   duration: number;

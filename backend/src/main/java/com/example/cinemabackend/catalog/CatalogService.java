@@ -5,8 +5,12 @@ import com.example.cinemabackend.repository.*;
 import com.example.cinemabackend.web.*;
 import com.example.cinemabackend.web.Views.*;
 import java.time.*;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.text.Normalizer;
 import java.util.*;
+import javax.imageio.ImageIO;
+import javax.imageio.stream.MemoryCacheImageInputStream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,10 +20,12 @@ public class CatalogService {
     private final SeatRepository seats; private final ShowtimeRepository shows; private final TicketRepository tickets;
     private final ReservationRepository reservations;
     private final MoviePosterRepository posters;
+    private final PaymentRepository payments;
     public static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
-    public CatalogService(MovieRepository movies, CinemaRepository cinemas, RoomRepository rooms, SeatRepository seats, ShowtimeRepository shows, TicketRepository tickets, ReservationRepository reservations, MoviePosterRepository posters) {
+    public CatalogService(MovieRepository movies, CinemaRepository cinemas, RoomRepository rooms, SeatRepository seats, ShowtimeRepository shows, TicketRepository tickets, ReservationRepository reservations, MoviePosterRepository posters, PaymentRepository payments) {
         this.movies=movies; this.cinemas=cinemas; this.rooms=rooms; this.seats=seats; this.shows=shows; this.tickets=tickets; this.reservations=reservations;
         this.posters = posters;
+        this.payments = payments;
     }
     public static String normalize(String value) { return Normalizer.normalize(value.toLowerCase(Locale.ROOT),Normalizer.Form.NFD).replaceAll("\\p{M}","").replace('đ','d'); }
     public static Instant start(Showtime s) { return s.date.atTime(s.time).atZone(ZONE).toInstant(); }
@@ -28,6 +34,23 @@ public class CatalogService {
     public MovieView movie(String id) { return new MovieView(requireMovie(id)); }
     public MoviePoster poster(String movieId) {
         return posters.findById(movieId).orElseThrow(() -> ApiException.notFound("poster"));
+    }
+    public MoviePoster landscapePoster(String movieId) {
+        return poster(landscapePosterKey(movieId));
+    }
+    public List<MovieView> featuredMovies() {
+        Instant now = Instant.now();
+        Map<String, Long> scores = new HashMap<>();
+        for (var demand : payments.movieDemand(now.minus(Duration.ofDays(7)), now.minus(Duration.ofDays(2)))) {
+            scores.put(demand.getMovieId(), demand.getScore());
+        }
+        return movieList(null, "nowPlaying").stream()
+            .sorted(Comparator.<MovieView>comparingLong(movie -> scores.getOrDefault(movie.id(), 0L)).reversed()
+                .thenComparing(movie -> movie.landscapePoster() == null)
+                .thenComparing(MovieView::title, String.CASE_INSENSITIVE_ORDER)
+                .thenComparing(MovieView::id))
+            .limit(5)
+            .toList();
     }
     public List<MovieView> movieList(String query,String status) {
         return movies.findAll().stream().filter(m -> status==null || status.equals(m.status)).filter(m -> query==null || normalize(m.title+" "+String.join(" ",m.genres)).contains(normalize(query))).map(MovieView::new).toList();
@@ -57,7 +80,42 @@ public class CatalogService {
         } else if (uploadedPath.equals(previousPoster) && !uploadedPath.equals(m.poster)) {
             posters.deleteById(m.id);
         }
+        String landscapeImage = input.landscapePosterImage();
+        if (landscapeImage != null) {
+            String key = landscapePosterKey(m.id);
+            if (landscapeImage.isEmpty()) {
+                posters.deleteById(key);
+                m.landscapePoster = null;
+            } else {
+                MoviePoster image = decodePoster(key, landscapeImage);
+                requireLandscape(image.image);
+                posters.save(image);
+                m.landscapePoster = "/api/movies/" + m.id + "/poster-landscape";
+            }
+        }
         return new MovieView(m);
+    }
+
+    private static String landscapePosterKey(String movieId) {
+        return "landscape:" + movieId;
+    }
+
+    private static void requireLandscape(byte[] image) {
+        try (var stream = new MemoryCacheImageInputStream(new ByteArrayInputStream(image))) {
+            var readers = ImageIO.getImageReaders(stream);
+            if (!readers.hasNext()) throw ApiException.badRequest("Không đọc được poster ngang.");
+            var reader = readers.next();
+            try {
+                reader.setInput(stream, true, true);
+                if (reader.getWidth(0) <= reader.getHeight(0)) {
+                    throw ApiException.badRequest("Poster ngang cần có chiều rộng lớn hơn chiều cao.");
+                }
+            } finally {
+                reader.dispose();
+            }
+        } catch (IOException e) {
+            throw ApiException.badRequest("Không đọc được poster ngang.");
+        }
     }
 
     private static MoviePoster decodePoster(String movieId, String dataUrl) {
@@ -143,6 +201,7 @@ public class CatalogService {
     @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED) public void deleteMovie(String id) {
         Movie m=movies.lockById(id).orElseThrow(() -> ApiException.notFound("phim")); removeShows(shows.findByMovieId(id));
         posters.deleteById(id);
+        posters.deleteById(landscapePosterKey(id));
         movies.delete(m);
     }
     @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED) public void deleteShowtime(String id) {
