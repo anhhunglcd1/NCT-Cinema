@@ -31,12 +31,16 @@ test("submits multiple times with the same date, cinema, room and price", async 
     </QueryClientProvider>,
   );
 
-  const date = (screen.getByLabelText("Ngày chiếu") as HTMLInputElement).value;
-  fireEvent.change(screen.getByLabelText("Giờ chiếu"), { target: { value: "10:00" } });
+  const dateField = screen.getByLabelText("Ngày chiếu (DD/MM/YYYY)") as HTMLInputElement;
+  expect(dateField.value).toMatch(/^\d{2}\/\d{2}\/\d{4}$/);
+  const date = dateField.value.split("/").reverse().join("-");
+  const timeField = screen.getByLabelText("Giờ chiếu (24 giờ)");
+  expect(timeField).toHaveValue("19:00");
+  fireEvent.change(timeField, { target: { value: "10:00" } });
   fireEvent.click(screen.getByRole("button", { name: "Thêm giờ chiếu" }));
-  fireEvent.change(screen.getByLabelText("Giờ chiếu 2"), { target: { value: "14:00" } });
+  fireEvent.change(screen.getByLabelText("Giờ chiếu 2 (24 giờ)"), { target: { value: "14:00" } });
   fireEvent.click(screen.getByRole("button", { name: "Thêm giờ chiếu" }));
-  fireEvent.change(screen.getByLabelText("Giờ chiếu 3"), { target: { value: "18:00" } });
+  fireEvent.change(screen.getByLabelText("Giờ chiếu 3 (24 giờ)"), { target: { value: "18:00" } });
   fireEvent.click(screen.getByRole("button", { name: "Thêm 3 suất" }));
 
   await waitFor(() => expect(api).toHaveBeenCalledWith("/api/admin/showtimes/batch", {

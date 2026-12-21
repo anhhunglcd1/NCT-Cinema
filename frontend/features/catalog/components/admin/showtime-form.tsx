@@ -22,8 +22,13 @@ const schema = z
     movieId: z.string().min(1, "Chọn phim."),
     cinemaId: z.string().min(1, "Chọn rạp."),
     roomId: z.string().min(1, "Chọn phòng."),
-    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Chọn ngày."),
-    times: z.array(z.object({ time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Chọn giờ.") })).min(1).max(1440),
+    date: z.string().trim()
+      .regex(/^\d{2}\/\d{2}\/\d{4}$/, "Nhập ngày theo định dạng DD/MM/YYYY.")
+      .transform((date) => date.split("/").reverse().join("-"))
+      .pipe(z.iso.date("Ngày chiếu không hợp lệ.")),
+    times: z.array(z.object({
+      time: z.string().trim().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Nhập giờ 24 giờ theo định dạng HH:mm, ví dụ 19:00."),
+    })).min(1).max(1440),
     price: z.coerce.number<number>().int().min(1000, "Giá tối thiểu 1.000 ₫.").max(10_000_000, "Giá tối đa 10.000.000 ₫."),
   })
   .superRefine(({ date, times }, context) => {
@@ -59,7 +64,7 @@ export function ShowtimeForm({
       movieId: showtime?.movieId ?? movie?.id ?? catalog.movies[0]?.id ?? "",
       cinemaId: showtime?.cinemaId ?? firstRoom?.cinemaId ?? "",
       roomId: showtime?.roomId ?? firstRoom?.id ?? "",
-      date: showtime?.date ?? addDays(todayInVietnam(), 1),
+      date: (showtime?.date ?? addDays(todayInVietnam(), 1)).split("-").reverse().join("/"),
       times: [{ time: showtime?.time.slice(0, 5) ?? "19:00" }],
       price: showtime?.price ?? 85_000,
     },
@@ -175,8 +180,8 @@ export function ShowtimeForm({
         {showtime && <FieldDescription>Muốn đổi phòng, hãy tạo suất mới.</FieldDescription>}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field data-invalid={!!errors.date}>
-            <FieldLabel htmlFor="st-date">Ngày chiếu</FieldLabel>
-            <Input id="st-date" type="date" min={todayInVietnam()} {...form.register("date")} />
+            <FieldLabel htmlFor="st-date">Ngày chiếu (DD/MM/YYYY)</FieldLabel>
+            <Input id="st-date" type="text" placeholder="DD/MM/YYYY" maxLength={10} autoComplete="off" {...form.register("date")} />
             <FieldError errors={[errors.date]} />
           </Field>
           <Field data-invalid={!!errors.price}>
@@ -190,9 +195,9 @@ export function ShowtimeForm({
             const error = errors.times?.[index]?.time;
             return (
               <Field key={field.id} data-invalid={!!error}>
-                <FieldLabel htmlFor={`st-time-${field.id}`}>Giờ chiếu{fields.length > 1 ? ` ${index + 1}` : ""}</FieldLabel>
+                <FieldLabel htmlFor={`st-time-${field.id}`}>Giờ chiếu{fields.length > 1 ? ` ${index + 1}` : ""} (24 giờ)</FieldLabel>
                 <div className="flex items-center gap-2">
-                  <Input id={`st-time-${field.id}`} type="time" step={60} {...form.register(`times.${index}.time`)} />
+                  <Input id={`st-time-${field.id}`} type="text" placeholder="HH:mm" maxLength={5} autoComplete="off" {...form.register(`times.${index}.time`)} />
                   {fields.length > 1 && (
                     <Button type="button" size="icon" variant="ghost" aria-label={`Bỏ giờ chiếu ${index + 1}`} disabled={pending} onClick={() => remove(index)}>
                       <Trash2 />
