@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Movie } from "@/lib/api/types";
+import { cn } from "@/lib/utils";
 import { Poster } from "./poster";
 
 const SLIDE_INTERVAL = 5_000;
@@ -66,7 +67,26 @@ export function FeaturedMovies({ movies }: { movies: Movie[] }) {
       </div>
       {count > 1 && (
         <div className="mt-3 flex items-center justify-between gap-2">
-          <span className="text-sm text-muted-foreground">{current + 1} / {count}</span>
+          <div role="group" aria-label="Chọn phim nổi bật" className="flex items-center">
+            {movies.map((item, position) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-label={`Chọn phim ${item.title}`}
+                aria-current={position === current ? "true" : undefined}
+                onClick={() => setIndex(position)}
+                className="group/dot grid size-7 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "size-2.5 rounded-full",
+                    position === current ? "bg-[var(--brand)]" : "bg-muted-foreground/60 group-hover/dot:bg-foreground",
+                  )}
+                />
+              </button>
+            ))}
+          </div>
           <div className="flex gap-2">
             <Button type="button" variant="outline" size="icon-lg" className="rounded-full" aria-label="Phim trước" onClick={() => setIndex((value) => (value + count - 1) % count)}>
               <ChevronLeft />

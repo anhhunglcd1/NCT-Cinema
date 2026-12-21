@@ -39,4 +39,9 @@ test("changes films every five seconds and stops while paused", () => {
 
   fireEvent.click(screen.getByRole("button", { name: "Phim tiếp theo" }));
   expect(screen.getByText("Phim A", { selector: "a > span" })).toBeVisible();
+
+  const secondDot = screen.getByRole("button", { name: "Chọn phim Phim B" });
+  fireEvent.click(secondDot);
+  expect(secondDot).toHaveAttribute("aria-current", "true");
+  expect(screen.getByText("Phim B", { selector: "a > span" })).toBeVisible();
 });
