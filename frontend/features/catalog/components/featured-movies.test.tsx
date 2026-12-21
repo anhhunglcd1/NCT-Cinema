@@ -27,6 +27,7 @@ test("changes films every five seconds and stops while paused", () => {
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
   vi.spyOn(document, "hidden", "get").mockReturnValue(false);
   render(<FeaturedMovies movies={movies} />);
+  fireEvent.pointerOver(screen.getByRole("region", { name: "Phim nổi bật" }), { pointerType: "mouse" });
 
   act(() => vi.advanceTimersByTime(4_999));
   expect(screen.getByText("Phim A", { selector: "a > span" })).toBeVisible();
@@ -47,4 +48,10 @@ test("changes films every five seconds and stops while paused", () => {
   fireEvent.click(secondDot);
   expect(secondDot).toHaveAttribute("aria-current", "true");
   expect(screen.getByText("Phim B", { selector: "a > span" })).toBeVisible();
+
+  const playButton = screen.getByRole("button", { name: "Tự động chuyển phim" });
+  act(() => playButton.focus());
+  fireEvent.click(playButton);
+  act(() => vi.advanceTimersByTime(5_000));
+  expect(screen.getByText("Phim A", { selector: "a > span" })).toBeVisible();
 });

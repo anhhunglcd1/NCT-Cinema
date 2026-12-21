@@ -26,6 +26,11 @@ export interface Movie {
   trailerUrl: string;
 }
 
+export type MovieWithShowtime = Movie & {
+  nextShowtime?: string | null;
+  currentShowtime?: string;
+};
+
 export interface Cinema {
   id: string;
   name: string;

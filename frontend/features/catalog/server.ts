@@ -1,12 +1,30 @@
 import "server-only";
 import { cache } from "react";
 import { serverGet } from "@/lib/api/server";
-import type { Catalog, Movie, MovieStatus } from "@/lib/api/types";
+import { showtimeStart } from "@/lib/format";
+import type { Catalog, Movie, MovieStatus, MovieWithShowtime, Showtime } from "@/lib/api/types";
 
 /** Dữ liệu công khai đọc từ Server Component. Luôn mới (không cache) -> dùng trong <Suspense>. */
 
-export async function getCatalog(): Promise<Catalog> {
+export const getCatalog = cache(async (): Promise<Catalog> => {
   return (await serverGet<Catalog>("/api/catalog")) ?? { movies: [], cinemas: [], rooms: [], showtimes: [] };
+});
+
+export function withNextShowtimes(movies: Movie[], showtimes: Showtime[], now: number): MovieWithShowtime[] {
+  const movieIds = new Set(movies.map((movie) => movie.id));
+  const nextByMovie = new Map<string, number>();
+
+  for (const showtime of showtimes) {
+    if (!movieIds.has(showtime.movieId)) continue;
+    const start = showtimeStart(showtime).getTime();
+    const current = nextByMovie.get(showtime.movieId);
+    if (start > now && (current === undefined || start < current)) nextByMovie.set(showtime.movieId, start);
+  }
+
+  return movies.map((movie) => {
+    const start = nextByMovie.get(movie.id);
+    return { ...movie, nextShowtime: start === undefined ? null : new Date(start).toISOString() };
+  });
 }
 
 export async function getMovies(params: { query?: string; status?: MovieStatus } = {}): Promise<Movie[]> {

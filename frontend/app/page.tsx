@@ -4,7 +4,7 @@ import { BACKEND_DOWN_HINT, EmptyState, ErrorState, MovieGridSkeleton } from "@/
 import { FeaturedMovies } from "@/features/catalog/components/featured-movies";
 import { ExpandableMovieGrid } from "@/features/catalog/components/expandable-movie-grid";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getCatalog, getFeaturedMovies, getMovies } from "@/features/catalog/server";
+import { getCatalog, getFeaturedMovies, getMovies, withNextShowtimes } from "@/features/catalog/server";
 import { tryBackend } from "@/lib/api/server";
 import { showtimeStart } from "@/lib/format";
 import type { MovieStatus } from "@/lib/api/types";
@@ -36,22 +36,7 @@ async function FeaturedPosters() {
   const result = ranked.ok && ranked.data.length ? ranked : await tryBackend(() => getMovies({ status: "nowPlaying" }));
   if (!result.ok || !result.data.length) return null;
   const featured = result.data.slice(0, 5);
-  const featuredIds = new Set(featured.map((movie) => movie.id));
-  const nextShowtimes = new Map<string, number>();
-  if (catalog.ok) {
-    for (const showtime of catalog.data.showtimes) {
-      if (!featuredIds.has(showtime.movieId)) continue;
-      const start = showtimeStart(showtime).getTime();
-      const previous = nextShowtimes.get(showtime.movieId);
-      if (start > catalog.at && (previous === undefined || start < previous)) {
-        nextShowtimes.set(showtime.movieId, start);
-      }
-    }
-  }
-  return <FeaturedMovies movies={featured.map((movie) => {
-    const start = nextShowtimes.get(movie.id);
-    return { ...movie, nextShowtime: start === undefined ? undefined : new Date(start).toISOString() };
-  })} />;
+  return <FeaturedMovies movies={catalog.ok ? withNextShowtimes(featured, catalog.data.showtimes, catalog.at) : featured} />;
 }
 
 async function MovieSection({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
@@ -85,10 +70,10 @@ async function MovieSection({ searchParams }: Pick<PageProps<"/">, "searchParams
 }
 
 async function MovieList({ status }: { status: MovieStatus }) {
-  const result = await tryBackend(() => getMovies({ status }));
+  const [result, catalog] = await Promise.all([tryBackend(() => getMovies({ status })), tryBackend(getCatalog)]);
   if (!result.ok) return <ErrorState description={BACKEND_DOWN_HINT} />;
   if (result.data.length === 0) return <p className="text-sm text-muted-foreground">Chưa có phim.</p>;
-  return <ExpandableMovieGrid movies={result.data} />;
+  return <ExpandableMovieGrid movies={catalog.ok ? withNextShowtimes(result.data, catalog.data.showtimes, catalog.at) : result.data} />;
 }
 
 async function LiveMovies() {
@@ -96,14 +81,19 @@ async function LiveMovies() {
   if (!result.ok) return <ErrorState description={BACKEND_DOWN_HINT} />;
   const { movies, showtimes } = result.data;
   const movieById = new Map(movies.map((movie) => [movie.id, movie]));
-  const liveIds = new Set<string>();
+  const liveStarts = new Map<string, number>();
   for (const showtime of showtimes) {
     const movie = movieById.get(showtime.movieId);
     if (!movie) continue;
     const start = showtimeStart(showtime).getTime();
-    if (start <= result.at && result.at < start + movie.duration * 60_000) liveIds.add(movie.id);
+    if (start <= result.at && result.at < start + movie.duration * 60_000 && start > (liveStarts.get(movie.id) ?? -Infinity)) {
+      liveStarts.set(movie.id, start);
+    }
   }
-  const liveMovies = movies.filter((movie) => liveIds.has(movie.id));
+  const liveMovies = movies.flatMap((movie) => {
+    const start = liveStarts.get(movie.id);
+    return start === undefined ? [] : [{ ...movie, currentShowtime: new Date(start).toISOString() }];
+  });
   if (!liveMovies.length) return <EmptyState title="Hiện chưa có suất chiếu đang diễn ra" />;
   return <ExpandableMovieGrid movies={liveMovies} />;
 }

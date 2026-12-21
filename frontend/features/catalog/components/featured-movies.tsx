@@ -4,7 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { Movie } from "@/lib/api/types";
+import type { MovieWithShowtime } from "@/lib/api/types";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Poster } from "./poster";
@@ -29,11 +29,10 @@ function subscribeToMotion(onChange: () => void) {
   return () => media.removeEventListener("change", onChange);
 }
 
-export function FeaturedMovies({ movies }: { movies: (Movie & { nextShowtime?: string })[] }) {
+export function FeaturedMovies({ movies }: { movies: MovieWithShowtime[] }) {
   const [index, setIndex] = useState(0);
   const [play, setPlay] = useState<boolean>();
-  const [hovered, setHovered] = useState(false);
-  const [focused, setFocused] = useState(false);
+  const [posterFocused, setPosterFocused] = useState(false);
   const reducedMotion = useSyncExternalStore(
     subscribeToMotion,
     () => window.matchMedia(REDUCED_MOTION).matches,
@@ -43,12 +42,12 @@ export function FeaturedMovies({ movies }: { movies: (Movie & { nextShowtime?: s
   const count = movies.length;
 
   useEffect(() => {
-    if (!playing || hovered || focused || count < 2) return;
+    if (!playing || posterFocused || count < 2) return;
     const timer = window.setInterval(() => {
       if (!document.hidden) setIndex((current) => (current + 1) % count);
     }, SLIDE_INTERVAL);
     return () => window.clearInterval(timer);
-  }, [count, focused, hovered, playing]);
+  }, [count, playing, posterFocused]);
 
   const current = count > 0 ? index % count : 0;
   const movie = movies[current];
@@ -59,14 +58,15 @@ export function FeaturedMovies({ movies }: { movies: (Movie & { nextShowtime?: s
   return (
     <section
       aria-label="Phim nổi bật"
-      onPointerEnter={(event) => { if (event.pointerType === "mouse") setHovered(true); }}
-      onPointerLeave={() => setHovered(false)}
-      onFocus={() => setFocused(true)}
-      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }}
       className="min-w-0 overflow-hidden rounded-2xl border bg-card"
     >
-      <div aria-live={playing && !focused ? "off" : "polite"}>
-        <Link href={`/movies/${encodeURIComponent(movie.id)}`} className="group block">
+      <div aria-live={playing && !posterFocused ? "off" : "polite"}>
+        <Link
+          href={`/movies/${encodeURIComponent(movie.id)}`}
+          className="group block"
+          onFocus={() => setPosterFocused(true)}
+          onBlur={() => setPosterFocused(false)}
+        >
           <Poster
             key={movie.id}
             src={landscapePoster || movie.poster}

@@ -4,7 +4,7 @@ import { MovieGrid } from "@/components/MovieCard";
 import { BACKEND_DOWN_HINT, EmptyState, ErrorState, MovieGridSkeleton } from "@/components/states";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MovieFilters } from "@/features/catalog/components/movie-filters";
-import { getMovies } from "@/features/catalog/server";
+import { getCatalog, getMovies, withNextShowtimes } from "@/features/catalog/server";
 import { tryBackend } from "@/lib/api/server";
 import type { MovieStatus } from "@/lib/api/types";
 
@@ -37,10 +37,10 @@ async function Results({ searchParams }: { searchParams: PageProps<"/movies">["s
   const status: MovieStatus | undefined =
     rawStatus === "nowPlaying" || rawStatus === "comingSoon" ? rawStatus : undefined;
 
-  const result = await tryBackend(() => getMovies({ query, status }));
+  const [result, catalog] = await Promise.all([tryBackend(() => getMovies({ query, status })), tryBackend(getCatalog)]);
   if (!result.ok) return <ErrorState description={BACKEND_DOWN_HINT} />;
   if (result.data.length === 0) {
     return <EmptyState title="Không tìm thấy phim phù hợp" description="Thử từ khóa khác hoặc bỏ bớt bộ lọc." />;
   }
-  return <MovieGrid movies={result.data} priorityCount={4} />;
+  return <MovieGrid movies={catalog.ok ? withNextShowtimes(result.data, catalog.data.showtimes, catalog.at) : result.data} priorityCount={4} />;
 }

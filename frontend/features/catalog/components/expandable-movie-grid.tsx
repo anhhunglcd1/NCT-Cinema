@@ -4,11 +4,11 @@ import { useId, useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { MovieGrid } from "@/components/MovieCard";
 import { Button } from "@/components/ui/button";
-import type { Movie } from "@/lib/api/types";
+import type { MovieWithShowtime } from "@/lib/api/types";
 
 const INITIAL_MOVIES = 4;
 
-export function ExpandableMovieGrid({ movies }: { movies: Movie[] }) {
+export function ExpandableMovieGrid({ movies }: { movies: MovieWithShowtime[] }) {
   const gridId = useId();
   const [expanded, setExpanded] = useState(false);
   const visibleMovies = expanded ? movies : movies.slice(0, INITIAL_MOVIES);

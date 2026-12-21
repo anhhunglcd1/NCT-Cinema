@@ -1,10 +1,12 @@
 import Link from "next/link";
+import { CalendarClock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Poster } from "@/features/catalog/components/poster";
-import { formatDuration } from "@/lib/format";
-import type { Movie } from "@/lib/api/types";
+import { formatDateTime, formatDuration } from "@/lib/format";
+import type { MovieWithShowtime } from "@/lib/api/types";
 
-export function MovieCard({ movie, priority }: { movie: Movie; priority?: boolean }) {
+export function MovieCard({ movie, priority }: { movie: MovieWithShowtime; priority?: boolean }) {
+  const showtime = movie.currentShowtime ?? movie.nextShowtime;
   return (
     <Link href={`/movies/${movie.id}`} className="group flex flex-col gap-3 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <div className="relative overflow-hidden rounded-lg">
@@ -25,12 +27,22 @@ export function MovieCard({ movie, priority }: { movie: Movie; priority?: boolea
         <p className="text-sm text-muted-foreground">
           {formatDuration(movie.duration)}{movie.status === "comingSoon" && " · Sắp chiếu"}
         </p>
+        {showtime && (
+          <p className="flex items-start gap-1.5 text-sm text-muted-foreground">
+            <CalendarClock aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+            <span>
+              {movie.currentShowtime ? "Đang chiếu từ" : "Suất tiếp theo"}{" "}
+              <time dateTime={showtime} className="font-medium text-foreground">{formatDateTime(showtime)}</time>
+            </span>
+          </p>
+        )}
+        {showtime === null && <p className="text-sm text-muted-foreground">Chưa có suất chiếu sắp tới</p>}
       </div>
     </Link>
   );
 }
 
-export function MovieGrid({ movies, priorityCount = 0 }: { movies: Movie[]; priorityCount?: number }) {
+export function MovieGrid({ movies, priorityCount = 0 }: { movies: MovieWithShowtime[]; priorityCount?: number }) {
   return (
     <div className="movie-grid">
       {movies.map((movie, i) => (
