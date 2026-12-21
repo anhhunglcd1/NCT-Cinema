@@ -33,10 +33,10 @@ function isActive(pathname: string, href: string) {
 /** Bản tĩnh hiển thị trong lúc chờ (đường dẫn hiện tại chỉ biết khi chạy). */
 export function SiteHeaderFallback() {
   return (
-    <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur">
-      <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
+    <header className="sticky top-0 z-40 border-b bg-background">
+      <div className="cinema-container flex h-16 items-center gap-3 md:h-20">
         <Link href="/" className="flex shrink-0 items-center gap-2 font-semibold tracking-tight whitespace-nowrap">
-          <Clapperboard className="size-5 text-primary" />
+          <Clapperboard className="size-6 text-[var(--brand)]" />
           <span>NCT Cinema</span>
         </Link>
         <Skeleton className="ml-auto h-8 w-24" />
@@ -61,11 +61,11 @@ export function SiteHeader() {
     });
 
   return (
-    <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-      <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
+    <header className="sticky top-0 z-40 border-b bg-background">
+      <div className="cinema-container flex h-16 items-center gap-1 px-3 sm:gap-2 sm:px-8 md:h-20 md:gap-4 xl:px-10">
         <Sheet>
           <SheetTrigger asChild>
-            <Button variant="ghost" size="icon" className="md:hidden" aria-label="Mở menu">
+            <Button variant="ghost" size="icon" className="size-10 rounded-full md:hidden" aria-label="Mở menu">
               <Menu />
             </Button>
           </SheetTrigger>
@@ -93,18 +93,19 @@ export function SiteHeader() {
         </Sheet>
 
         <Link href="/" className="flex shrink-0 items-center gap-2 font-semibold tracking-tight whitespace-nowrap">
-          <Clapperboard className="size-5 text-primary" />
+          <Clapperboard className="size-6 text-[var(--brand)]" />
           <span>NCT Cinema</span>
         </Link>
 
-        <nav className="hidden items-center gap-1 md:flex">
+        <nav className="hidden h-full items-center gap-5 md:ml-6 md:flex" aria-label="Điều hướng chính">
           {NAV.map((item) => (
             <Link
               key={item.href}
               href={item.href}
+              aria-current={isActive(pathname, item.href) ? "page" : undefined}
               className={cn(
-                "rounded-md px-3 py-1.5 text-sm transition-colors hover:text-foreground",
-                isActive(pathname, item.href) ? "text-foreground" : "text-muted-foreground",
+                "inline-flex h-full items-center border-b-2 text-sm font-medium transition-colors hover:text-foreground",
+                isActive(pathname, item.href) ? "border-primary text-foreground" : "border-transparent text-muted-foreground",
               )}
             >
               {item.label}
@@ -113,9 +114,10 @@ export function SiteHeader() {
           {user?.role === "ADMIN" && (
             <Link
               href="/admin"
+              aria-current={isActive(pathname, "/admin") ? "page" : undefined}
               className={cn(
-                "rounded-md px-3 py-1.5 text-sm transition-colors hover:text-foreground",
-                isActive(pathname, "/admin") ? "text-foreground" : "text-muted-foreground",
+                "inline-flex h-full items-center border-b-2 text-sm font-medium transition-colors hover:text-foreground",
+                isActive(pathname, "/admin") ? "border-primary text-foreground" : "border-transparent text-muted-foreground",
               )}
             >
               Quản trị
@@ -130,7 +132,7 @@ export function SiteHeader() {
           ) : user ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="max-w-48" aria-label={`Tài khoản ${user.name}`}>
+                <Button variant="outline" className="h-10 max-w-48 rounded-full px-3" aria-label={`Tài khoản ${user.name}`}>
                   <UserRound />
                   <span className="hidden truncate sm:inline">{user.name}</span>
                 </Button>
@@ -157,7 +159,7 @@ export function SiteHeader() {
               </DropdownMenuContent>
             </DropdownMenu>
           ) : (
-            <Button asChild size="sm">
+            <Button asChild variant="outline" className="h-10 rounded-full px-3 sm:px-4">
               <Link href={`/login?next=${encodeURIComponent(pathname)}`}>Đăng nhập</Link>
             </Button>
           )}

@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Search } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Spinner } from "@/components/ui/spinner";
 
@@ -42,22 +42,27 @@ export function MovieFilters() {
   }, [query]);
 
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-      <div className="relative sm:w-80">
-        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
+    <div className="flex flex-wrap items-center gap-4">
+      <form
+        className="flex w-full max-w-md items-center gap-2 rounded-full border bg-background p-1.5 pl-4 focus-within:border-foreground"
+        onSubmit={(event) => { event.preventDefault(); update({ query: query.trim() }); }}
+      >
+        <input
+          type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Tìm theo tên phim hoặc thể loại…"
-          className="pl-8"
+          placeholder="Tên phim hoặc thể loại"
+          className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none"
           aria-label="Tìm phim"
         />
-        {pending && <Spinner className="absolute top-1/2 right-2.5 -translate-y-1/2" />}
-      </div>
+        <Button type="submit" aria-label="Áp dụng tìm kiếm" className="size-10 rounded-full bg-[var(--brand)] p-0 text-[#222222] hover:bg-primary hover:text-white">
+          {pending ? <Spinner /> : <Search />}
+        </Button>
+      </form>
       <Tabs value={status} onValueChange={(value) => update({ status: value })}>
-        <TabsList>
+        <TabsList className="h-10 rounded-full">
           {STATUS_TABS.map((tab) => (
-            <TabsTrigger key={tab.value} value={tab.value}>
+            <TabsTrigger key={tab.value} value={tab.value} className="rounded-full px-3">
               {tab.label}
             </TabsTrigger>
           ))}

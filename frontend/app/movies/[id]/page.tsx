@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { BACKEND_DOWN_HINT, ErrorState } from "@/components/states";
@@ -17,7 +19,10 @@ export async function generateMetadata({ params }: PageProps<"/movies/[id]">): P
 
 export default function MoviePage({ params }: PageProps<"/movies/[id]">) {
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8">
+    <div className="cinema-container max-w-[1120px] py-8 sm:py-12">
+      <Link href="/movies" className="mb-6 inline-flex items-center gap-2 text-sm font-medium hover:underline">
+        <ArrowLeft className="size-4" /> Danh sách phim
+      </Link>
       <Suspense fallback={<MovieSkeleton />}>
         <MovieContent params={params} />
       </Suspense>
@@ -33,9 +38,9 @@ async function MovieContent({ params }: { params: PageProps<"/movies/[id]">["par
   if (!movie) notFound();
   const showtimes = catalog.showtimes.filter((s) => s.movieId === movie.id);
   return (
-    <div className="space-y-10">
+    <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.75fr)]">
       <MovieDetails movie={movie} />
-      <section className="space-y-4">
+      <section className="min-w-0 space-y-4 rounded-lg border bg-card p-5 sm:p-6 lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto">
         <h2 className="text-xl font-semibold tracking-tight">Lịch chiếu</h2>
         <ShowtimePicker showtimes={showtimes} cinemas={catalog.cinemas} rooms={catalog.rooms} now={result.at} />
       </section>
@@ -45,14 +50,9 @@ async function MovieContent({ params }: { params: PageProps<"/movies/[id]">["par
 
 function MovieSkeleton() {
   return (
-    <div className="grid gap-8 md:grid-cols-[260px_1fr]">
-      <Skeleton className="aspect-[2/3] w-full max-w-[260px] rounded-lg" />
-      <div className="space-y-4">
-        <Skeleton className="h-9 w-2/3" />
-        <Skeleton className="h-4 w-1/2" />
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="aspect-video w-full" />
-      </div>
+    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(320px,0.75fr)]">
+      <Skeleton className="aspect-[4/3] w-full rounded-lg" />
+      <Skeleton className="h-72 w-full rounded-lg" />
     </div>
   );
 }

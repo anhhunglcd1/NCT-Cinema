@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Be_Vietnam_Pro } from "next/font/google";
 import { Providers } from "./providers";
 import { Suspense } from "react";
@@ -25,8 +26,17 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <SiteHeader />
           </Suspense>
           <main className="flex-1">{children}</main>
-          <footer className="border-t py-6 text-center text-xs text-muted-foreground">
-            © NCT Cinema · Đồ án môn học · Ảnh poster: The Movie Database (TMDB)
+          <footer className="border-t bg-muted/40 py-8">
+            <div className="cinema-container flex flex-wrap items-center justify-between gap-5 text-sm">
+              <div className="space-y-1">
+                <p className="font-semibold">NCT Cinema</p>
+                <p className="text-xs text-muted-foreground">© NCT Cinema · Đồ án môn học · Poster từ TMDB</p>
+              </div>
+              <nav aria-label="Điều hướng cuối trang" className="flex flex-wrap gap-5">
+                <Link href="/movies" className="hover:underline">Phim</Link>
+                <Link href="/my-tickets" className="hover:underline">Vé của tôi</Link>
+              </nav>
+            </div>
           </footer>
         </Providers>
       </body>
