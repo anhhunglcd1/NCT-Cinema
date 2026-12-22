@@ -43,7 +43,9 @@ const save = <TIn, TOut>(base: string) => ({ id, input }: Upsert<TIn>) =>
 const remove = (base: string) => (id: string) => api<void>(`${base}/${encodeURIComponent(id)}`, { method: "DELETE" });
 
 export const useSaveMovie = () => useAdminMutation(save<MovieInput, Movie>("/api/admin/movies"));
-export const useDeleteMovie = () => useAdminMutation(remove("/api/admin/movies"));
+export const useSetMovieVisibility = () => useAdminMutation(({ id, stopped }: { id: string; stopped: boolean }) =>
+  api<Movie>(`/api/admin/movies/${encodeURIComponent(id)}/visibility`, { method: "PATCH", body: { stopped } }),
+);
 export const useSaveCinema = () => useAdminMutation(save<CinemaInput, Cinema>("/api/admin/cinemas"));
 export const useDeleteCinema = () => useAdminMutation(remove("/api/admin/cinemas"));
 export const useSaveRoom = () => useAdminMutation(save<RoomInput, Room>("/api/admin/rooms"));

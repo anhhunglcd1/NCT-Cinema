@@ -29,9 +29,19 @@ public class CatalogService {
     }
     public static String normalize(String value) { return Normalizer.normalize(value.toLowerCase(Locale.ROOT),Normalizer.Form.NFD).replaceAll("\\p{M}","").replace('đ','d'); }
     public static Instant start(Showtime s) { return s.date.atTime(s.time).atZone(ZONE).toInstant(); }
-    public Catalog catalog() { return new Catalog(movieList(null,null),cinemas.findAll().stream().map(CinemaView::new).toList(),rooms.findAll().stream().map(this::view).toList(),showList(null,null,null)); }
+    public Catalog catalog() { return catalog(false); }
+    public Catalog adminCatalog() { return catalog(true); }
+    private Catalog catalog(boolean includeStopped) {
+        return new Catalog(movieList(null, null, includeStopped),
+            cinemas.findAll().stream().map(CinemaView::new).toList(),
+            rooms.findAll().stream().map(this::view).toList(),
+            showList(null, null, null, includeStopped));
+    }
     public RoomView view(Room r) { return new RoomView(r.id,r.cinema.id,r.name,r.rows,r.seatsPerRow,seats.findByRoomIdOrderByLabel(r.id).stream().filter(s -> !s.enabled).map(s -> s.label).toList()); }
-    public MovieView movie(String id) { return new MovieView(requireMovie(id)); }
+    public MovieView movie(String id) {
+        return movies.findById(id).filter(movie -> !movie.isStopped()).map(MovieView::new)
+            .orElseThrow(() -> ApiException.notFound("phim"));
+    }
     public MoviePoster poster(String movieId) {
         return posters.findById(movieId).orElseThrow(() -> ApiException.notFound("poster"));
     }
@@ -53,12 +63,24 @@ public class CatalogService {
             .toList();
     }
     public List<MovieView> movieList(String query,String status) {
-        return movies.findAll().stream().filter(m -> status==null || status.equals(m.status)).filter(m -> query==null || normalize(m.title+" "+String.join(" ",m.genres)).contains(normalize(query))).map(MovieView::new).toList();
+        return movieList(query, status, false);
+    }
+    private List<MovieView> movieList(String query, String status, boolean includeStopped) {
+        return movies.findAll().stream().filter(m -> includeStopped || !m.isStopped())
+            .filter(m -> status==null || status.equals(m.status))
+            .filter(m -> query==null || normalize(m.title+" "+String.join(" ",m.genres)).contains(normalize(query)))
+            .map(MovieView::new).toList();
     }
     public List<ShowtimeView> showList(String movieId,String cinemaId,LocalDate date) {
-        return shows.findAll().stream().filter(s -> movieId==null || s.movie.id.equals(movieId)).filter(s -> cinemaId==null || s.room.cinema.id.equals(cinemaId)).filter(s -> date==null || s.date.equals(date)).sorted(Comparator.comparing(CatalogService::start)).map(ShowtimeView::new).toList();
+        return showList(movieId, cinemaId, date, false);
     }
-    private Movie requireMovie(String id) { return movies.findById(id).orElseThrow(() -> ApiException.notFound("phim")); }
+    private List<ShowtimeView> showList(String movieId, String cinemaId, LocalDate date, boolean includeStopped) {
+        return shows.findAll().stream().filter(s -> includeStopped || !s.movie.isStopped())
+            .filter(s -> movieId==null || s.movie.id.equals(movieId))
+            .filter(s -> cinemaId==null || s.room.cinema.id.equals(cinemaId))
+            .filter(s -> date==null || s.date.equals(date))
+            .sorted(Comparator.comparing(CatalogService::start)).map(ShowtimeView::new).toList();
+    }
     private Room lockRoom(String id) { return rooms.lockById(id).orElseThrow(() -> ApiException.notFound("phòng chiếu")); }
     private void lockRooms(List<Showtime> values) { values.stream().map(s -> s.room.id).distinct().sorted().forEach(this::lockRoom); }
 
@@ -232,11 +254,14 @@ public class CatalogService {
         if (values.stream().anyMatch(s -> tickets.existsByShowtimeId(s.id))) throw ApiException.conflict("Dữ liệu đã có lịch sử vé nên không thể xóa.");
         shows.deleteAll(values); shows.flush();
     }
-    @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED) public void deleteMovie(String id) {
-        Movie m=movies.lockById(id).orElseThrow(() -> ApiException.notFound("phim")); removeShows(shows.findByMovieId(id));
-        posters.deleteById(id);
-        posters.deleteById(landscapePosterKey(id));
-        movies.delete(m);
+    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
+    public MovieView setMovieStopped(String id, boolean stopped) {
+        Movie movie = movies.lockById(id).orElseThrow(() -> ApiException.notFound("phim"));
+        if (movie.isStopped() != stopped) {
+            lockRooms(shows.findByMovieId(id));
+            movie.stopped = stopped;
+        }
+        return new MovieView(movie);
     }
     @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED) public void deleteShowtime(String id) {
         Showtime s=shows.findById(id).orElseThrow(() -> ApiException.notFound("suất chiếu")); removeShows(List.of(s));

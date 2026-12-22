@@ -36,9 +36,16 @@ public class BookingService {
     public Payment payment(Ticket t) { return payments.findByTicketId(t.id).orElseThrow(() -> ApiException.notFound("thanh toán")); }
     public TicketView view(Ticket t) { return new TicketView(t,payment(t)); }
 
+    private Showtime publicShowtime(String id) {
+        return shows.findById(id).filter(showtime -> !showtime.movie.isStopped())
+            .orElseThrow(() -> ApiException.notFound("suất chiếu"));
+    }
+
     public Availability availability(String showId) {
         String roomId=shows.roomIdFor(showId).orElseThrow(() -> ApiException.notFound("suất chiếu"));
-        lockRoom(roomId); expireRoom(roomId);
+        lockRoom(roomId);
+        publicShowtime(showId);
+        expireRoom(roomId);
         Set<String> occupied=new HashSet<>(reservations.findByShowtimeId(showId).stream().map(r->r.seat.label).toList());
         return new Availability(showId,seats.findByRoomIdOrderByLabel(roomId).stream().map(s -> new SeatView(s.label,!s.enabled ? "blocked" : occupied.contains(s.label) ? "occupied" : "available")).toList());
     }
@@ -51,7 +58,7 @@ public class BookingService {
         lockRoom(roomId); expireRoom(roomId);
         prior=tickets.findByOwnerIdAndIdempotencyKey(owner.id,input.idempotencyKey());
         if (prior.isPresent()) return idempotent(prior.get(),input);
-        Showtime show=shows.findById(input.showtimeId()).orElseThrow(() -> ApiException.notFound("suất chiếu"));
+        Showtime show=publicShowtime(input.showtimeId());
         Instant now=Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS),start=CatalogService.start(show);
         if (!start.isAfter(now)) throw ApiException.conflict("Suất chiếu đã bắt đầu.");
         if (new HashSet<>(input.seats()).size()!=input.seats().size()) throw ApiException.badRequest("Danh sách ghế bị trùng.");

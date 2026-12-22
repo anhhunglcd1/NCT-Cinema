@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarPlus, Pencil, Plus, Search } from "lucide-react";
+import { CalendarPlus, Pause, Pencil, Play, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -9,12 +9,12 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ConfirmDelete } from "@/components/confirm-action";
+import { ConfirmAction } from "@/components/confirm-action";
 import { ErrorState, PageTitle } from "@/components/states";
 import { errorMessage } from "@/lib/api/http";
 import { formatDateTime, formatDuration, showtimeStart } from "@/lib/format";
 import type { Movie } from "@/lib/api/types";
-import { useAdminCatalog, useDeleteMovie } from "../../admin-api";
+import { useAdminCatalog, useSetMovieVisibility } from "../../admin-api";
 import { Poster } from "../poster";
 import { MovieForm } from "./movie-form";
 import { ShowtimeForm } from "./showtime-form";
@@ -27,7 +27,7 @@ type MovieSchedule = { count: number; next?: number; last?: number };
 
 export function MoviesAdmin() {
   const catalog = useAdminCatalog();
-  const deleteMovie = useDeleteMovie();
+  const visibility = useSetMovieVisibility();
   const [dialog, setDialog] = useState<MovieDialog | null>(null);
   const [query, setQuery] = useState("");
   const [date, setDate] = useState("");
@@ -97,6 +97,7 @@ export function MoviesAdmin() {
             {movies.map(({ movie, schedule }) => {
               const start = schedule?.next ?? schedule?.last;
               const showtime = start === undefined ? null : new Date(start).toISOString();
+              const action = movie.stopped ? "Hiện lại" : "Ngừng phim";
               return (
                 <TableRow key={movie.id}>
                   <TableCell>
@@ -109,8 +110,8 @@ export function MoviesAdmin() {
                     </div>
                   </TableCell>
                   <TableCell>
-                    <Badge variant={movie.status === "nowPlaying" ? "default" : "secondary"}>
-                      {movie.status === "nowPlaying" ? "Đang chiếu" : "Sắp chiếu"}
+                    <Badge variant={!movie.stopped && movie.status === "nowPlaying" ? "default" : "secondary"}>
+                      {movie.stopped ? "Đã ngừng" : movie.status === "nowPlaying" ? "Đang chiếu" : "Sắp chiếu"}
                     </Badge>
                   </TableCell>
                   <TableCell className="hidden md:table-cell">{formatDuration(movie.duration)}</TableCell>
@@ -139,15 +140,22 @@ export function MoviesAdmin() {
                       <Button variant="ghost" size="icon-sm" aria-label={`Sửa ${movie.title}`} onClick={() => setDialog({ type: "movie", movie })}>
                         <Pencil />
                       </Button>
-                      <ConfirmDelete
-                        title={`Xóa phim "${movie.title}"?`}
-                        description="Các suất chiếu chưa có vé của phim cũng sẽ bị xóa. Phim đã có vé sẽ không xóa được."
-                        disabled={deleteMovie.isPending}
+                      <ConfirmAction
+                        title={`${action} “${movie.title}”?`}
+                        description={movie.stopped
+                          ? "Phim và các suất chiếu sẽ xuất hiện lại trong danh mục công khai."
+                          : "Phim và các suất chiếu sẽ ẩn khỏi danh mục công khai. Khách vẫn xem được vé đã có."}
+                        confirmLabel={action}
                         onConfirm={() =>
-                          deleteMovie.mutate(movie.id, {
-                            onSuccess: () => toast.success("Đã xóa phim."),
+                          visibility.mutate({ id: movie.id, stopped: !movie.stopped }, {
+                            onSuccess: () => toast.success(movie.stopped ? "Đã hiện lại phim." : "Đã ngừng phim."),
                             onError: (e) => toast.error(errorMessage(e)),
                           })
+                        }
+                        trigger={
+                          <Button size="sm" variant="ghost" disabled={visibility.isPending} aria-label={`${action} ${movie.title}`}>
+                            {movie.stopped ? <Play /> : <Pause />} {action}
+                          </Button>
                         }
                       />
                     </div>

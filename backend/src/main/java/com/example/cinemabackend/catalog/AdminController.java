@@ -13,10 +13,13 @@ import org.springframework.web.bind.annotation.*;
 public class AdminController {
     private final CatalogService catalog; private final BookingService bookings;
     public AdminController(CatalogService catalog,BookingService bookings) { this.catalog=catalog; this.bookings=bookings; }
-    @GetMapping("/catalog") public AdminCatalog catalog(Authentication auth) { var c=catalog.catalog(); return new AdminCatalog(c.movies(),c.cinemas(),c.rooms(),c.showtimes(),bookings.list(auth,true)); }
+    @GetMapping("/catalog") public AdminCatalog catalog(Authentication auth) { var c=catalog.adminCatalog(); return new AdminCatalog(c.movies(),c.cinemas(),c.rooms(),c.showtimes(),bookings.list(auth,true)); }
     @PostMapping("/movies") @ResponseStatus(HttpStatus.CREATED) public MovieView movie(@Valid @RequestBody Requests.MovieInput v) { return catalog.saveMovie(null,v); }
     @PutMapping("/movies/{id}") public MovieView movie(@PathVariable String id,@Valid @RequestBody Requests.MovieInput v) { return catalog.saveMovie(id,v); }
-    @DeleteMapping("/movies/{id}") @ResponseStatus(HttpStatus.NO_CONTENT) public void deleteMovie(@PathVariable String id) { catalog.deleteMovie(id); }
+    @PatchMapping("/movies/{id}/visibility")
+    public MovieView setMovieVisibility(@PathVariable String id, @Valid @RequestBody Requests.MovieVisibilityInput input) {
+        return catalog.setMovieStopped(id, input.stopped());
+    }
     @PostMapping("/cinemas") @ResponseStatus(HttpStatus.CREATED) public CinemaView cinema(@Valid @RequestBody Requests.CinemaInput v) { return catalog.saveCinema(null,v); }
     @PutMapping("/cinemas/{id}") public CinemaView cinema(@PathVariable String id,@Valid @RequestBody Requests.CinemaInput v) { return catalog.saveCinema(id,v); }
     @DeleteMapping("/cinemas/{id}") @ResponseStatus(HttpStatus.NO_CONTENT) public void deleteCinema(@PathVariable String id) { catalog.deleteCinema(id); }

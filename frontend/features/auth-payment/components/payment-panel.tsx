@@ -196,7 +196,9 @@ export function PaymentPanel({ ticketId }: { ticketId: string }) {
           )}
           {!holding && t.status !== "confirmed" && (
             <Button asChild>
-              <Link href={`/booking/${t.showtimeId}`}>Đặt lại</Link>
+              {index.showtime(t.showtimeId)
+                ? <Link href={`/booking/${t.showtimeId}`}>Đặt lại</Link>
+                : <Link href="/movies">Xem phim</Link>}
             </Button>
           )}
           <Button asChild variant="ghost">

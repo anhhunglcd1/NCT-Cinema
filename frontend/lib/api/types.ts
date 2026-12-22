@@ -19,6 +19,7 @@ export interface Movie {
   poster: string;
   landscapePoster?: string | null;
   status: MovieStatus;
+  stopped?: boolean;
   genres: string[];
   duration: number;
   rating: AgeRating;
@@ -82,6 +83,8 @@ export interface Ticket {
   expiresAt: string;
   paymentStatus: PaymentStatus;
   paymentProvider: PaymentProvider;
+  movieTitle?: string;
+  showtime?: Showtime;
 }
 
 export interface Catalog {

@@ -45,10 +45,51 @@ class BookingApiTests {
         return login(email,"Customer123!");
     }
     String fixture() throws Exception {
+        return fixture("dune-two");
+    }
+    String fixture(String movieId) throws Exception {
         var admin=login("admin@test.local","AdminTest123!");
         String cinema=body(write(post("/api/admin/cinemas"),Map.of("name","Cinema "+UUID.randomUUID(),"address","Ha Noi"),admin).andExpect(status().isCreated()).andReturn()).get("id").asString();
         String room=body(write(post("/api/admin/rooms"),Map.of("cinemaId",cinema,"name","Room 1","rows",2,"seatsPerRow",4),admin).andExpect(status().isCreated()).andReturn()).get("id").asString();
-        return body(write(post("/api/admin/showtimes"),Map.of("movieId","dune-two","cinemaId",cinema,"roomId",room,"date",LocalDate.now().plusDays(2).toString(),"time","12:00","price",85000),admin).andExpect(status().isCreated()).andReturn()).get("id").asString();
+        return body(write(post("/api/admin/showtimes"),Map.of("movieId",movieId,"cinemaId",cinema,"roomId",room,"date",LocalDate.now().plusDays(2).toString(),"time","12:00","price",85000),admin).andExpect(status().isCreated()).andReturn()).get("id").asString();
+    }
+
+    @Test void stoppedMovieIsHiddenAndCannotReceiveNewBookingsButTicketsRemain() throws Exception {
+        var admin = login("admin@test.local", "AdminTest123!");
+        var owner = customer();
+        var movie = body(write(post("/api/admin/movies"), Map.of(
+            "title", "Phim kiểm thử ngừng chiếu", "status", "nowPlaying", "genres", List.of(),
+            "duration", 90, "rating", "P", "synopsis", "Test"
+        ), admin).andExpect(status().isCreated()).andReturn());
+        String id = movie.get("id").asString();
+        String showtime = fixture(id);
+        String ticket = reserve(owner, showtime, List.of("A1"), UUID.randomUUID().toString()).get("id").asString();
+        write(post("/api/tickets/" + ticket + "/payment/simulate"), Map.of(), owner).andExpect(status().isOk());
+
+        String visibility = "/api/admin/movies/" + id + "/visibility";
+        write(patch(visibility), Map.of("stopped", true), owner).andExpect(status().isForbidden());
+        write(patch(visibility), Map.of("stopped", true), admin).andExpect(status().isOk())
+            .andExpect(jsonPath("$.stopped").value(true));
+        mvc.perform(get("/api/movies/" + id)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/movies").param("query", "Phim kiểm thử ngừng chiếu"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/showtimes").param("movieId", id))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/showtimes/" + showtime + "/seats")).andExpect(status().isNotFound());
+        write(post("/api/tickets"), Map.of("showtimeId", showtime, "seats", List.of("A2"),
+            "idempotencyKey", UUID.randomUUID().toString()), owner).andExpect(status().isNotFound());
+        mvc.perform(get("/api/tickets/" + ticket).session(owner)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("confirmed"))
+            .andExpect(jsonPath("$.movieTitle").value("Phim kiểm thử ngừng chiếu"))
+            .andExpect(jsonPath("$.showtime.id").value(showtime));
+        mvc.perform(get("/api/admin/catalog").session(admin)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.movies[?(@.id == '" + id + "')].stopped").value(org.hamcrest.Matchers.hasItem(true)))
+            .andExpect(jsonPath("$.showtimes[?(@.id == '" + showtime + "')].id").value(org.hamcrest.Matchers.hasItem(showtime)));
+
+        write(patch(visibility), Map.of("stopped", false), admin).andExpect(status().isOk());
+        mvc.perform(get("/api/movies/" + id)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("nowPlaying"));
+        mvc.perform(get("/api/showtimes/"+showtime+"/seats")).andExpect(status().isOk());
     }
     JsonNode reserve(MockHttpSession owner,String show,List<String> seats,String key) throws Exception {
         return body(write(post("/api/tickets"),Map.of("showtimeId",show,"seats",seats,"idempotencyKey",key,"total",1),owner).andExpect(status().isCreated()).andReturn());

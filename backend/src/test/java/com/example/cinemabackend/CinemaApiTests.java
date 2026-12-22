@@ -46,7 +46,7 @@ class CinemaApiTests {
         mvc.perform(get(path)).andExpect(status().isNotFound());
     }
 
-    @Test void uploadedPosterIsPublicAndRemovedWithMovie() throws Exception {
+    @Test void uploadedPosterIsPublicAndFilmCannotBeDeleted() throws Exception {
         String image = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=";
         String body = """
             {"title":"Poster upload","poster":"","posterImage":"data:image/png;base64,%s",
@@ -61,8 +61,8 @@ class CinemaApiTests {
         mvc.perform(get(poster)).andExpect(status().isOk()).andExpect(content().contentType("image/png"))
             .andExpect(content().bytes(Base64.getDecoder().decode(image)));
         mvc.perform(delete("/api/admin/movies/" + movie.get("id").asString()).with(user("admin").roles("ADMIN")).with(csrf()))
-            .andExpect(status().isNoContent());
-        mvc.perform(get(poster)).andExpect(status().isNotFound());
+            .andExpect(status().isMethodNotAllowed());
+        mvc.perform(get(poster)).andExpect(status().isOk());
     }
 
     @Test void registrationNormalizesEmailAndPreventsDuplicates() throws Exception {

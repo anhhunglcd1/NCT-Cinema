@@ -82,19 +82,19 @@ export function MyTickets() {
           {list.map((ticket) => {
             const movie = index.movie(ticket.movieId);
             const cinema = index.cinema(ticket.cinemaId);
-            const showtime = index.showtime(ticket.showtimeId);
+            const showtime = index.showtime(ticket.showtimeId) ?? ticket.showtime;
             const holding = ticket.status === "pending" && new Date(ticket.expiresAt).getTime() > now;
             return (
               <li key={ticket.id}>
                 <Card className="py-0 transition-colors hover:bg-muted/40">
                   <CardContent className="flex gap-4 p-3">
-                    <Poster src={movie?.poster ?? ""} title={movie?.title ?? "Phim"} className="w-16 shrink-0" sizes="64px" />
+                    <Poster src={movie?.poster ?? ""} title={movie?.title ?? ticket.movieTitle ?? "Phim"} className="w-16 shrink-0" sizes="64px" />
                     <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <TicketStatusBadge status={ticket.status} />
                         <PaymentStatusBadge status={ticket.paymentStatus} />
                       </div>
-                      <p className="truncate font-medium">{movie?.title ?? ticket.movieId}</p>
+                      <p className="truncate font-medium">{movie?.title ?? ticket.movieTitle ?? ticket.movieId}</p>
                       <p className="text-sm text-muted-foreground">
                         {cinema?.name}
                         {showtime && (

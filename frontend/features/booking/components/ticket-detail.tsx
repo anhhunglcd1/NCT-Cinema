@@ -30,7 +30,7 @@ export function TicketDetail({ ticketId }: { ticketId: string }) {
   if (ticket.error || !ticket.data) return <ErrorState description={errorMessage(ticket.error)} />;
 
   const t = ticket.data;
-  const showtime = index.showtime(t.showtimeId);
+  const showtime = index.showtime(t.showtimeId) ?? t.showtime;
   const notStarted = showtime ? showtimeStart(showtime).getTime() > now : false;
   const paidExternally = t.paymentStatus === "paid" && t.paymentProvider !== "mock";
 
