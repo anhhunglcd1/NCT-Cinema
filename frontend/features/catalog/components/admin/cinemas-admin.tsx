@@ -1,18 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { Armchair, MapPin, Pencil, Plus } from "lucide-react";
+import { Armchair, MapPin, Pause, Pencil, Play, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ConfirmDelete } from "@/components/confirm-action";
+import { ConfirmAction } from "@/components/confirm-action";
 import { EmptyState, ErrorState, PageTitle } from "@/components/states";
 import { errorMessage } from "@/lib/api/http";
 import type { Cinema, Room } from "@/lib/api/types";
-import { useAdminCatalog, useDeleteCinema, useDeleteRoom } from "../../admin-api";
+import { useAdminCatalog, useSetCinemaVisibility, useSetRoomVisibility } from "../../admin-api";
 import { CinemaForm, RoomForm } from "./cinema-forms";
 import { SeatLayoutEditor } from "./seat-layout-editor";
 
@@ -22,10 +23,35 @@ type DialogState =
   | { kind: "seats"; roomId: string }
   | null;
 
+function OperationAction({
+  name, stopped, disabled, description, onConfirm,
+}: {
+  name: string;
+  stopped?: boolean;
+  disabled: boolean;
+  description: string;
+  onConfirm: () => void;
+}) {
+  const action = stopped ? "Mở lại" : "Ngừng hoạt động";
+  return (
+    <ConfirmAction
+      title={`${action} “${name}”?`}
+      description={description}
+      confirmLabel={action}
+      onConfirm={onConfirm}
+      trigger={
+        <Button variant="ghost" size="sm" disabled={disabled} aria-label={`${action} ${name}`}>
+          {stopped ? <Play /> : <Pause />} {action}
+        </Button>
+      }
+    />
+  );
+}
+
 export function CinemasAdmin() {
   const catalog = useAdminCatalog();
-  const deleteCinema = useDeleteCinema();
-  const deleteRoom = useDeleteRoom();
+  const cinemaVisibility = useSetCinemaVisibility();
+  const roomVisibility = useSetRoomVisibility();
   const [dialog, setDialog] = useState<DialogState>(null);
 
   if (catalog.isPending) return <Skeleton className="h-96 rounded-xl" />;
@@ -36,7 +62,7 @@ export function CinemasAdmin() {
   for (const s of showtimes) showCount.set(s.roomId, (showCount.get(s.roomId) ?? 0) + 1);
   const seatRoom = dialog?.kind === "seats" ? rooms.find((r) => r.id === dialog.roomId) : undefined;
   const close = () => setDialog(null);
-  const onDeleteError = (e: unknown) => toast.error(errorMessage(e));
+  const onVisibilityError = (e: unknown) => toast.error(errorMessage(e));
 
   return (
     <div>
@@ -54,22 +80,31 @@ export function CinemasAdmin() {
           return (
             <Card key={cinema.id}>
               <CardHeader>
-                <CardTitle>{cinema.name}</CardTitle>
+                <CardTitle className="flex flex-wrap items-center gap-2">
+                  {cinema.name}
+                  {cinema.stopped && <Badge variant="secondary">Đã ngừng</Badge>}
+                </CardTitle>
                 <CardDescription className="flex items-center gap-1">
                   <MapPin className="size-3" /> {cinema.address}
                 </CardDescription>
-                <CardAction className="flex gap-1">
+                <CardAction className="flex flex-wrap justify-end gap-1">
                   <Button variant="outline" size="sm" onClick={() => setDialog({ kind: "room", cinemaId: cinema.id })}>
                     <Plus /> Phòng
                   </Button>
                   <Button variant="ghost" size="icon-sm" aria-label={`Sửa ${cinema.name}`} onClick={() => setDialog({ kind: "cinema", cinema })}>
                     <Pencil />
                   </Button>
-                  <ConfirmDelete
-                    title={`Xóa rạp "${cinema.name}"?`}
-                    description="Xóa cả các phòng và suất chiếu chưa có vé của rạp. Rạp có dữ liệu vé sẽ không xóa được."
-                    disabled={deleteCinema.isPending}
-                    onConfirm={() => deleteCinema.mutate(cinema.id, { onSuccess: () => toast.success("Đã xóa rạp."), onError: onDeleteError })}
+                  <OperationAction
+                    name={cinema.name}
+                    stopped={cinema.stopped}
+                    description={cinema.stopped
+                      ? "Các phòng đang hoạt động của rạp sẽ xuất hiện lại trên trang đặt vé."
+                      : "Rạp, các phòng và suất chiếu sẽ ẩn khỏi trang đặt vé. Vé đã đặt vẫn được giữ."}
+                    disabled={cinemaVisibility.isPending}
+                    onConfirm={() => cinemaVisibility.mutate({ id: cinema.id, stopped: !cinema.stopped }, {
+                      onSuccess: () => toast.success(cinema.stopped ? "Đã mở lại rạp." : "Đã ngừng hoạt động rạp."),
+                      onError: onVisibilityError,
+                    })}
                   />
                 </CardAction>
               </CardHeader>
@@ -90,7 +125,13 @@ export function CinemasAdmin() {
                     <TableBody>
                       {cinemaRooms.map((room) => (
                         <TableRow key={room.id}>
-                          <TableCell className="font-medium">{room.name}</TableCell>
+                          <TableCell className="font-medium">
+                            <div className="flex flex-wrap items-center gap-2">
+                              {room.name}
+                              {room.stopped ? <Badge variant="secondary">Đã ngừng</Badge>
+                                : cinema.stopped ? <Badge variant="secondary">Rạp đã ngừng</Badge> : null}
+                            </div>
+                          </TableCell>
                           <TableCell>
                             {room.rows} × {room.seatsPerRow} = {room.rows * room.seatsPerRow} ghế
                           </TableCell>
@@ -104,11 +145,17 @@ export function CinemasAdmin() {
                               <Button variant="ghost" size="icon-sm" aria-label={`Sửa ${room.name}`} onClick={() => setDialog({ kind: "room", room })}>
                                 <Pencil />
                               </Button>
-                              <ConfirmDelete
-                                title={`Xóa ${room.name}?`}
-                                description="Xóa cả các suất chiếu chưa có vé của phòng. Phòng có lịch sử vé sẽ không xóa được."
-                                disabled={deleteRoom.isPending}
-                                onConfirm={() => deleteRoom.mutate(room.id, { onSuccess: () => toast.success("Đã xóa phòng."), onError: onDeleteError })}
+                              <OperationAction
+                                name={room.name}
+                                stopped={room.stopped}
+                                description={room.stopped
+                                  ? cinema.stopped ? "Phòng sẽ xuất hiện lại khi rạp mở hoạt động." : "Các suất chiếu của phòng sẽ xuất hiện lại trên trang đặt vé."
+                                  : "Phòng và các suất chiếu sẽ ẩn khỏi trang đặt vé. Vé đã đặt vẫn được giữ."}
+                                disabled={roomVisibility.isPending}
+                                onConfirm={() => roomVisibility.mutate({ id: room.id, stopped: !room.stopped }, {
+                                  onSuccess: () => toast.success(room.stopped ? "Đã mở lại phòng." : "Đã ngừng hoạt động phòng."),
+                                  onError: onVisibilityError,
+                                })}
                               />
                             </div>
                           </TableCell>

@@ -17,15 +17,21 @@ public class AdminController {
     @PostMapping("/movies") @ResponseStatus(HttpStatus.CREATED) public MovieView movie(@Valid @RequestBody Requests.MovieInput v) { return catalog.saveMovie(null,v); }
     @PutMapping("/movies/{id}") public MovieView movie(@PathVariable String id,@Valid @RequestBody Requests.MovieInput v) { return catalog.saveMovie(id,v); }
     @PatchMapping("/movies/{id}/visibility")
-    public MovieView setMovieVisibility(@PathVariable String id, @Valid @RequestBody Requests.MovieVisibilityInput input) {
+    public MovieView setMovieVisibility(@PathVariable String id, @Valid @RequestBody Requests.VisibilityInput input) {
         return catalog.setMovieStopped(id, input.stopped());
     }
     @PostMapping("/cinemas") @ResponseStatus(HttpStatus.CREATED) public CinemaView cinema(@Valid @RequestBody Requests.CinemaInput v) { return catalog.saveCinema(null,v); }
     @PutMapping("/cinemas/{id}") public CinemaView cinema(@PathVariable String id,@Valid @RequestBody Requests.CinemaInput v) { return catalog.saveCinema(id,v); }
-    @DeleteMapping("/cinemas/{id}") @ResponseStatus(HttpStatus.NO_CONTENT) public void deleteCinema(@PathVariable String id) { catalog.deleteCinema(id); }
+    @PatchMapping("/cinemas/{id}/visibility")
+    public CinemaView setCinemaVisibility(@PathVariable String id, @Valid @RequestBody Requests.VisibilityInput input) {
+        return catalog.setCinemaStopped(id, input.stopped());
+    }
     @PostMapping("/rooms") @ResponseStatus(HttpStatus.CREATED) public RoomView room(@Valid @RequestBody Requests.RoomInput v) { return catalog.saveRoom(null,v); }
     @PutMapping("/rooms/{id}") public RoomView room(@PathVariable String id,@Valid @RequestBody Requests.RoomInput v) { return catalog.saveRoom(id,v); }
-    @DeleteMapping("/rooms/{id}") @ResponseStatus(HttpStatus.NO_CONTENT) public void deleteRoom(@PathVariable String id) { catalog.deleteRoom(id); }
+    @PatchMapping("/rooms/{id}/visibility")
+    public RoomView setRoomVisibility(@PathVariable String id, @Valid @RequestBody Requests.VisibilityInput input) {
+        return catalog.setRoomStopped(id, input.stopped());
+    }
     @PatchMapping("/rooms/{id}/seats/{label}") public RoomView seat(@PathVariable String id,@PathVariable String label,@RequestBody Requests.SeatInput v) { return catalog.changeSeat(id,label,v.enabled()); }
     @PostMapping("/showtimes") @ResponseStatus(HttpStatus.CREATED) public ShowtimeView showtime(@Valid @RequestBody Requests.ShowtimeInput v) { return catalog.saveShowtime(null,v); }
     @PostMapping("/showtimes/batch")

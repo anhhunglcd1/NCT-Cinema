@@ -94,6 +94,40 @@ class BookingApiTests {
     JsonNode reserve(MockHttpSession owner,String show,List<String> seats,String key) throws Exception {
         return body(write(post("/api/tickets"),Map.of("showtimeId",show,"seats",seats,"idempotencyKey",key,"total",1),owner).andExpect(status().isCreated()).andReturn());
     }
+
+    @Test void stoppingACinemaHidesItsRoomsWithoutOverwritingTheirOwnStatus() throws Exception {
+        var admin = login("admin@test.local", "AdminTest123!");
+        var owner = customer();
+        String showtime = fixture();
+        var ticket = reserve(owner, showtime, List.of("A1"), UUID.randomUUID().toString());
+        String cinema = ticket.get("cinemaId").asString();
+        String room = ticket.get("roomId").asString();
+        String cinemaEndpoint = "/api/admin/cinemas/" + cinema;
+        String roomEndpoint = "/api/admin/rooms/" + room;
+
+        mvc.perform(delete(cinemaEndpoint).session(admin).with(csrf())).andExpect(status().isMethodNotAllowed());
+        mvc.perform(delete(roomEndpoint).session(admin).with(csrf())).andExpect(status().isMethodNotAllowed());
+        write(patch(roomEndpoint + "/visibility"), Map.of("stopped", true), admin).andExpect(status().isOk());
+        mvc.perform(get("/api/showtimes/" + showtime + "/seats")).andExpect(status().isNotFound());
+        write(patch(cinemaEndpoint + "/visibility"), Map.of("stopped", true), admin).andExpect(status().isOk());
+        mvc.perform(get("/api/showtimes").param("cinemaId", cinema))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/catalog")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.cinemas[?(@.id == '" + cinema + "')]").isEmpty())
+            .andExpect(jsonPath("$.rooms[?(@.id == '" + room + "')]").isEmpty());
+        mvc.perform(get("/api/tickets/" + ticket.get("id").asString()).session(owner))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.roomName").value("Room 1"))
+            .andExpect(jsonPath("$.cinemaName").isNotEmpty());
+
+        write(patch(cinemaEndpoint + "/visibility"), Map.of("stopped", false), admin).andExpect(status().isOk());
+        mvc.perform(get("/api/showtimes/" + showtime + "/seats")).andExpect(status().isNotFound());
+        write(patch(roomEndpoint + "/visibility"), Map.of("stopped", false), admin).andExpect(status().isOk());
+        mvc.perform(get("/api/showtimes/" + showtime + "/seats")).andExpect(status().isOk());
+
+        write(patch(cinemaEndpoint + "/visibility"), Map.of("stopped", true), admin).andExpect(status().isOk());
+        write(post("/api/tickets"), Map.of("showtimeId", showtime, "seats", List.of("A2"),
+            "idempotencyKey", UUID.randomUUID().toString()), owner).andExpect(status().isNotFound());
+    }
     Map<String,String> callback(String id,String amount) {
         Map<String,String> p=new TreeMap<>(Map.of("vnp_TmnCode","TESTCODE","vnp_TxnRef",id,"vnp_Amount",amount,"vnp_ResponseCode","00","vnp_TransactionStatus","00","vnp_TransactionNo","12345678"));
         p.put("vnp_SecureHash",vnpay.sign(p)); return p;

@@ -22,7 +22,7 @@ export function TicketSummary({ ticket, index }: { ticket: Ticket; index: Catalo
       <h2 className="text-lg font-semibold">{movie?.title ?? ticket.movieTitle ?? "Phim không còn trong danh mục"}</h2>
       <p className="flex items-start gap-2 text-muted-foreground">
         <MapPin className="mt-0.5 size-4 shrink-0" />
-        {cinema?.name ?? "Rạp"} · {room?.name ?? "Phòng"}
+        {cinema?.name ?? ticket.cinemaName ?? "Rạp"} · {room?.name ?? ticket.roomName ?? "Phòng"}
       </p>
       {showtime && (
         <p className="flex items-center gap-2 text-muted-foreground">

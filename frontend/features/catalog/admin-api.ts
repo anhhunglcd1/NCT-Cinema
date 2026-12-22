@@ -41,15 +41,15 @@ type Upsert<T> = { id?: string; input: T };
 const save = <TIn, TOut>(base: string) => ({ id, input }: Upsert<TIn>) =>
   api<TOut>(id ? `${base}/${encodeURIComponent(id)}` : base, { method: id ? "PUT" : "POST", body: input });
 const remove = (base: string) => (id: string) => api<void>(`${base}/${encodeURIComponent(id)}`, { method: "DELETE" });
+const setVisibility = <T>(base: string) => ({ id, stopped }: { id: string; stopped: boolean }) =>
+  api<T>(`${base}/${encodeURIComponent(id)}/visibility`, { method: "PATCH", body: { stopped } });
 
 export const useSaveMovie = () => useAdminMutation(save<MovieInput, Movie>("/api/admin/movies"));
-export const useSetMovieVisibility = () => useAdminMutation(({ id, stopped }: { id: string; stopped: boolean }) =>
-  api<Movie>(`/api/admin/movies/${encodeURIComponent(id)}/visibility`, { method: "PATCH", body: { stopped } }),
-);
+export const useSetMovieVisibility = () => useAdminMutation(setVisibility<Movie>("/api/admin/movies"));
 export const useSaveCinema = () => useAdminMutation(save<CinemaInput, Cinema>("/api/admin/cinemas"));
-export const useDeleteCinema = () => useAdminMutation(remove("/api/admin/cinemas"));
+export const useSetCinemaVisibility = () => useAdminMutation(setVisibility<Cinema>("/api/admin/cinemas"));
 export const useSaveRoom = () => useAdminMutation(save<RoomInput, Room>("/api/admin/rooms"));
-export const useDeleteRoom = () => useAdminMutation(remove("/api/admin/rooms"));
+export const useSetRoomVisibility = () => useAdminMutation(setVisibility<Room>("/api/admin/rooms"));
 export const useSaveShowtime = () => useAdminMutation(save<ShowtimeInput, Showtime>("/api/admin/showtimes"));
 export const useCreateShowtimes = () => useAdminMutation((input: ShowtimeBatchInput) =>
   api<Showtime[]>("/api/admin/showtimes/batch", { method: "POST", body: input }),

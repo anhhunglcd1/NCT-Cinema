@@ -33,11 +33,11 @@ public class CatalogService {
     public Catalog adminCatalog() { return catalog(true); }
     private Catalog catalog(boolean includeStopped) {
         return new Catalog(movieList(null, null, includeStopped),
-            cinemas.findAll().stream().map(CinemaView::new).toList(),
-            rooms.findAll().stream().map(this::view).toList(),
+            cinemas.findAll().stream().filter(c -> includeStopped || !c.isStopped()).map(CinemaView::new).toList(),
+            rooms.findAll().stream().filter(r -> includeStopped || !r.isUnavailable()).map(this::view).toList(),
             showList(null, null, null, includeStopped));
     }
-    public RoomView view(Room r) { return new RoomView(r.id,r.cinema.id,r.name,r.rows,r.seatsPerRow,seats.findByRoomIdOrderByLabel(r.id).stream().filter(s -> !s.enabled).map(s -> s.label).toList()); }
+    public RoomView view(Room r) { return new RoomView(r.id,r.cinema.id,r.name,r.rows,r.seatsPerRow,seats.findByRoomIdOrderByLabel(r.id).stream().filter(s -> !s.enabled).map(s -> s.label).toList(),r.isStopped()); }
     public MovieView movie(String id) {
         return movies.findById(id).filter(movie -> !movie.isStopped()).map(MovieView::new)
             .orElseThrow(() -> ApiException.notFound("phim"));
@@ -75,7 +75,7 @@ public class CatalogService {
         return showList(movieId, cinemaId, date, false);
     }
     private List<ShowtimeView> showList(String movieId, String cinemaId, LocalDate date, boolean includeStopped) {
-        return shows.findAll().stream().filter(s -> includeStopped || !s.movie.isStopped())
+        return shows.findAll().stream().filter(s -> includeStopped || s.isPublic())
             .filter(s -> movieId==null || s.movie.id.equals(movieId))
             .filter(s -> cinemaId==null || s.room.cinema.id.equals(cinemaId))
             .filter(s -> date==null || s.date.equals(date))
@@ -173,8 +173,8 @@ public class CatalogService {
         return new CinemaView(cinemas.save(c));
     }
     @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED) public RoomView saveRoom(String id,Requests.RoomInput input) {
+        Cinema cinema = cinemas.lockById(input.cinemaId()).orElseThrow(() -> ApiException.notFound("rạp"));
         Room r = id==null ? new Room() : lockRoom(id);
-        Cinema cinema=cinemas.findById(input.cinemaId()).orElseThrow(() -> ApiException.notFound("rạp"));
         boolean shapeChanged=id==null || r.rows!=input.rows() || r.seatsPerRow!=input.seatsPerRow();
         if (id!=null && tickets.existsByShowtimeRoomId(id) && (shapeChanged || !r.cinema.id.equals(cinema.id))) throw ApiException.conflict("Phòng đã có vé. Không thể thay đổi sơ đồ hoặc rạp liên kết.");
         if (id!=null && !r.cinema.id.equals(cinema.id) && shows.existsByRoomId(id)) throw ApiException.conflict("Phòng đang có suất chiếu. Vui lòng xóa các suất chưa có vé trước khi chuyển rạp.");
@@ -266,14 +266,20 @@ public class CatalogService {
     @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED) public void deleteShowtime(String id) {
         Showtime s=shows.findById(id).orElseThrow(() -> ApiException.notFound("suất chiếu")); removeShows(List.of(s));
     }
-    @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED) public void deleteRoom(String id) {
-        Room r=lockRoom(id); removeShows(shows.findByRoomId(id)); seats.deleteByRoomId(id); seats.flush(); rooms.delete(r);
+    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
+    public RoomView setRoomStopped(String id, boolean stopped) {
+        Room room = lockRoom(id);
+        if (room.isStopped() != stopped) room.stopped = stopped;
+        return view(room);
     }
-    @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED) public void deleteCinema(String id) {
-        Cinema c=cinemas.findById(id).orElseThrow(() -> ApiException.notFound("rạp"));
-        var all=rooms.findByCinemaId(id); all.stream().map(r->r.id).sorted().forEach(this::lockRoom);
-        for (Room r:all) deleteRoom(r.id);
-        rooms.flush(); cinemas.delete(c);
+
+    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
+    public CinemaView setCinemaStopped(String id, boolean stopped) {
+        Cinema cinema = cinemas.lockById(id).orElseThrow(() -> ApiException.notFound("rạp"));
+        if (cinema.isStopped() != stopped) {
+            rooms.findByCinemaId(id).stream().map(room -> room.id).sorted().forEach(this::lockRoom);
+            cinema.stopped = stopped;
+        }
+        return new CinemaView(cinema);
     }
 }
-

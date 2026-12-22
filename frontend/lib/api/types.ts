@@ -36,6 +36,7 @@ export interface Cinema {
   id: string;
   name: string;
   address: string;
+  stopped?: boolean;
 }
 
 export interface Room {
@@ -45,6 +46,7 @@ export interface Room {
   rows: number;
   seatsPerRow: number;
   blockedSeats: string[];
+  stopped?: boolean;
 }
 
 export interface Showtime {
@@ -85,6 +87,8 @@ export interface Ticket {
   paymentProvider: PaymentProvider;
   movieTitle?: string;
   showtime?: Showtime;
+  cinemaName?: string;
+  roomName?: string;
 }
 
 export interface Catalog {

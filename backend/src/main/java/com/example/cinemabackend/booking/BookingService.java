@@ -37,7 +37,7 @@ public class BookingService {
     public TicketView view(Ticket t) { return new TicketView(t,payment(t)); }
 
     private Showtime publicShowtime(String id) {
-        return shows.findById(id).filter(showtime -> !showtime.movie.isStopped())
+        return shows.findById(id).filter(Showtime::isPublic)
             .orElseThrow(() -> ApiException.notFound("suất chiếu"));
     }
 

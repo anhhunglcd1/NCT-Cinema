@@ -9,5 +9,7 @@ public class Showtime extends BaseEntity {
     @Column(name = "show_date", nullable = false) public java.time.LocalDate date;
     @Column(name = "show_time", nullable = false) public java.time.LocalTime time;
     public long price;
+
+    public boolean isPublic() { return !movie.isStopped() && !room.isUnavailable(); }
 }
 

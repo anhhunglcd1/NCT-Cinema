@@ -96,7 +96,7 @@ export function MyTickets() {
                       </div>
                       <p className="truncate font-medium">{movie?.title ?? ticket.movieTitle ?? ticket.movieId}</p>
                       <p className="text-sm text-muted-foreground">
-                        {cinema?.name}
+                        {cinema?.name ?? ticket.cinemaName}
                         {showtime && (
                           <span className="capitalize">
                             {" "}
